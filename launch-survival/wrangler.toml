@@ -1,0 +1,20 @@
+# launch-survival (Terminal 7 x CoinGecko Long Tail)
+#   npm install
+#   cp .dev.vars.example .dev.vars        (put your own CoinGecko key in it, or leave it empty: keyless mode)
+#   npm run dev                           -> http://localhost:8787
+name = "launch-survival"
+main = "src/worker.js"
+compatibility_date = "2026-09-01"
+
+[assets]
+directory = "public"
+binding = "ASSETS"
+run_worker_first = ["/api/*"]
+
+[triggers]
+crons = ["*/10 * * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "launch-survival"
+database_id = "00000000-0000-0000-0000-000000000000"   # local runs need no real id; for `wrangler deploy` create one: npx wrangler d1 create launch-survival

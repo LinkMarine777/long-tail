@@ -1,0 +1,19 @@
+{
+  "name": "launch-scout",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --local --test-scheduled",
+    "test": "node test/unit.mjs",
+    "deploy": "wrangler deploy",
+    "tick": "curl -s 'http://localhost:8787/__scheduled?cron=*/10+*+*+*+*'",
+    "agent": "node agent/scout-agent.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "4.42.0"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.16.0"
+  }
+}

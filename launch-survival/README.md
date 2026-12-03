@@ -1,0 +1,96 @@
+# Launch Survival Study
+
+**Analytics, Data & Media track** · CoinGecko x Superteam Long Tail hackathon · live at [terminal7.xyz/survival](https://terminal7.xyz/survival/)
+
+Of the coins launched on each Solana launchpad, how many are still alive 1 hour, 1 day, 7 days and 30 days later, and what their first blocks of trading said about which ones. Alive = its pools hold $5,000+ AND it traded $1,000+ in the 24 hours before.
+
+| | |
+| --- | --- |
+| ![Survival, desktop](docs/survival-desktop.png) | ![Survival, phone](docs/survival-phone.png) |
+
+## Built during the hackathon
+
+Terminal 7 already existed (a Solana token terminal: charts, launch radar, holder reads). Everything in this repo is new, built from 1 December 2026: the CoinGecko client (`src/cg.js`), the launch collector with its checkpoints, first-blocks reads and the past-cohort backfill (`src/survival.js`), the page (`public/lt.js`, `public/lt.css`).
+
+## Run it yourself
+
+You need Node 20+.
+
+```bash
+git clone https://github.com/LinkMarine777/long-tail && cd long-tail/launch-survival
+npm install
+cp .dev.vars.example .dev.vars   # optional: your CoinGecko API key (the hackathon's free Analyst plan works)
+npm run dev                      # http://localhost:8787
+```
+
+- The collector runs every 10 minutes. To run it now: `npm run tick` in a second terminal. Then open http://localhost:8787. Checkpoints fill as launches age, so a fresh copy starts with launches and their first blocks; the live site has been collecting since 1 Dec.
+- Unit tests: `npm test`.
+- **With a key:** every launchpad through the pool megafilter, the first 15 minutes of trades per launch, past cohorts (Sep 1 to Nov 30) from daily OHLCV.
+- **Without a key:** CoinGecko's public GeckoTerminal API (about 25 calls a minute, paced): newest pools only, no past cohorts.
+
+The key is read only on the server (the Worker) and never sent to the browser. `.dev.vars` is git-ignored. Never commit a key.
+
+To deploy: `npx wrangler d1 create launch-survival`, put the id in `wrangler.toml`, `npx wrangler secret put COINGECKO_API_KEY`, `npm run deploy`.
+
+## How CoinGecko API is used
+
+**Launch Survival Study**
+
+| Endpoint | What for |
+| --- | --- |
+| `/onchain/pools/megafilter` (`dexes=pump-fun`, `stonkfun`, `letsbonk-fun`, `bags-fm`, `raydium-launchlab`, `boop-fun`, `meteora-dbc`; `sort=pool_created_at_desc`) | New launches per launchpad, every 10 minutes. pump.fun: its 10 newest each run, a sample. The others: every launch. Meteora DBC is the bonding curve Believe, Jupiter Studio and other launchpads share, so CoinGecko lists them as one |
+| `/onchain/pools/megafilter` (`dexes=` the 13 smaller launchpads: Moonit, Moonshot, Heaven, Daos.fun, Virtuals, Token Mill, Wavebreak, Zora, Clanker, Printr, MetaDAO, Meme.fun, EasyA Kickstart) | Their launches in one call an hour |
+| `/onchain/networks/solana/tokens/multi/{30 mints}` | Each launch's total liquidity over all its pools and its 24 h volume, at every checkpoint. All pools, so a coin that graduated from its bonding curve to a DEX pool still counts |
+| `/onchain/networks/solana/pools/{pool}/trades/range` | The first 15 minutes of each launch's first pool: who bought in blocks 0-5, their share of the buying, who sold inside a minute |
+| `/onchain/pools/megafilter` by pool age + `/onchain/networks/solana/tokens/{mint}/ohlcv/day` | Past cohorts (one launch hour a day per launchpad, the hour rotating through the day, Sep 1 to Nov 30; ~8,000 calls in all), judged by daily volume |
+
+Alive at a checkpoint = the coin's pools hold **$5,000+** AND it traded **$1,000+** in the 24 h before. No liquidity history exists in any API, so past cohorts are judged by volume alone and shown separately.
+
+**Budget and caching.** Every call is counted per UTC day (`lt_use`) with a cap of 15,000 a day; a 429 pauses all calls for 60 s. Minute prices, token pools (a day) and reports (an hour) are kept in D1. Estimated use: about 1,500 calls a day for both tools, under 10% of the Analyst plan; the live count is on terminal7's status page.
+
+## The Solana token registry (optional)
+
+With `TOKENS_API_KEY` set (the Solana Foundation's [tokens.xyz](https://tokens.xyz)), both tools use its read of each coin: the survival study checks every launch an hour after it and compares survival for coins flagged as sharing a known coin's name or ticker, or under a caution / compromised / blocked notice; the execution report tags swaps into flagged coins. Without the key, both work as before. Client: `src/registry.js`.
+
+## How Solana is used
+
+- **Solana on-chain data:** every launch pool on Solana launchpads (pump.fun, StonkFun, letsbonk, Bags, Raydium LaunchLab, boop, Meteora DBC and 13 smaller ones), followed from its first pool.
+- **Block reads:** the first blocks of trading come from each launch's on-chain trades (block numbers, wallets, buy/sell).
+
+## Files
+
+```
+src/cg.js          CoinGecko client: key or keyless, daily call budget, 429 pause
+src/registry.js    optional: the Solana token registry (tokens.xyz)
+src/survival.js    collector (cron), checkpoints, first blocks, past cohorts, the page's data
+src/worker.js      the Worker: /api/survival, the page, the cron
+public/            index.html, lt.js, lt.css
+test/unit.mjs      first blocks, the alive rule
+```
+
+## Limits, said plainly
+
+- pump.fun launches about 20,000 coins a day; the study follows a fixed sample, its 10 newest every 10 minutes. The page says so. The 13 smaller launchpads are read once an hour; past cohorts cover the 7 main ones.
+- A launch's first blocks are read from CoinGecko's trades of its first pool. In keyless mode only the last 300 trades are available; when they don't reach the launch, that launch has no first-blocks read rather than a wrong one.
+- 30-day survival of launches followed live fills in from 31 Dec. Before then the 7 and 30 day lines come from past cohorts (volume only).
+
+## Demo
+
+See [DEMO.md](DEMO.md).
+
+## The other Terminal 7 entries
+
+One tool per track, each its own repo, built from 1 December 2026 for the CoinGecko x Superteam Long Tail hackathon. They share the same CoinGecko client and launch collector:
+
+| Track | Repo | Live |
+| --- | --- | --- |
+| Analytics, Data & Media | [launch-survival](https://github.com/LinkMarine777/long-tail/tree/main/launch-survival) | [terminal7.xyz/survival](https://terminal7.xyz/survival/) |
+| Trading & Financial Markets | [execution-quality](https://github.com/LinkMarine777/long-tail/tree/main/execution-quality) | [terminal7.xyz/execution](https://terminal7.xyz/execution/) |
+| AI Agents | [launch-scout](https://github.com/LinkMarine777/long-tail/tree/main/launch-scout) | [terminal7.xyz/scout](https://terminal7.xyz/scout/) |
+| Consumer Apps | [will-it-survive](https://github.com/LinkMarine777/long-tail/tree/main/will-it-survive) | [terminal7.xyz/survive](https://terminal7.xyz/survive/) |
+
+All four work together in [the Long Tail Bot](https://terminal7.xyz/ltbot/): Scout finds the launches, Will It Survive?'s odds decide, the Survival Study's day-1 check sells the dead, and every fill is graded like the Execution Quality Report, beside a random twin. A practice wallet, no money moved (code in execution-quality, `src/ltbot.js`).
+
+## License
+
+Copyright (c) 2026 Terminal 7. All rights reserved. Shared for the Long Tail hackathon judging: you may read and run it, not republish it.

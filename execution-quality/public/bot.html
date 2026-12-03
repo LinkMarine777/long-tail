@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Long Tail Bot · Terminal 7</title>
+<meta name="description" content="A practice wallet that trades new Solana launches with survival odds from CoinGecko data, beside a random twin. Real quotes, no money moved.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/lt.css">
+<style>
+html{background:#080c18}html.lt-light{background:#f4f6fb}body{margin:0}
+.top{display:flex;gap:14px;align-items:center;flex-wrap:wrap;max-width:1240px;margin:0 auto;padding:16px max(4vw,16px) 0;font:600 15px Geist,system-ui,sans-serif;color:#e8ecf6}
+html.lt-light .top{color:#0d1426}
+.top b{letter-spacing:-.02em}.top b i{font-style:normal;color:#7f9bff}
+.beta{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 32px;color:#8592b3;font:13px/1.5 Geist,system-ui,sans-serif}
+.top a{color:#8592b3;text-decoration:none;padding:6px 12px;border-radius:999px;border:1px solid transparent}.top a.on{color:#fff;background:#3a64ee}
+main{max-width:1240px;margin:0 auto;padding:14px max(4vw,16px) 48px}
+</style>
+<script>try{if(matchMedia('(prefers-color-scheme: light)').matches)document.documentElement.classList.add('lt-light')}catch(e){}</script>
+</head>
+<body>
+<div class="top"><b>TERMINAL <i>7</i></b><a href="/">Execution Quality</a><a href="/bot" class="on">The Long Tail Bot</a><a href="https://terminal7.xyz/" target="_blank" rel="noopener">terminal7.xyz</a></div>
+<main id="lt"></main>
+<p class="beta">Beta: built live for the CoinGecko x Superteam Long Tail hackathon (December 2026). Numbers can change as more data comes in. Not financial advice.</p>
+<script>window.LT_API = '/api'; window.LT_SITE = 'https://terminal7.xyz';</script>
+<script src="/ltbot.js"></script>
+<script>LTBot(document.getElementById('lt'));</script>
+</body>
+</html>

@@ -1,0 +1,29 @@
+# Terminal 7 · Long Tail
+
+Four entries to the CoinGecko x Superteam **Long Tail** hackathon, one folder each. Every folder is its own app: its own README, demo script, tests and Cloudflare Worker. All four are live on [terminal7.xyz](https://terminal7.xyz).
+
+| Track | Folder | Live |
+|---|---|---|
+| Analytics, Data & Media | [launch-survival](launch-survival/) | [terminal7.xyz/survival](https://terminal7.xyz/survival/) |
+| Trading & Financial Markets | [execution-quality](execution-quality/) (with the Long Tail Bot) | [terminal7.xyz/execution](https://terminal7.xyz/execution/) · [terminal7.xyz/ltbot](https://terminal7.xyz/ltbot/) |
+| AI Agents | [launch-scout](launch-scout/) | [terminal7.xyz/scout](https://terminal7.xyz/scout/) |
+| Consumer Apps | [will-it-survive](will-it-survive/) | [terminal7.xyz/survive](https://terminal7.xyz/survive/) |
+
+## Run one
+
+```bash
+git clone https://github.com/LinkMarine777/long-tail
+cd long-tail/execution-quality      # or any of the four folders
+npm install
+cp .dev.vars.example .dev.vars      # optional: your own CoinGecko API key
+npm run dev                         # http://localhost:8787
+npm test
+```
+
+Every app also runs without a key, on CoinGecko's public GeckoTerminal API. Keys are read only on the server and `.dev.vars` is git-ignored: never commit one.
+
+## The Long Tail Bot
+
+A practice wallet that uses all four tools in one loop (Scout finds launches, Will It Survive?'s odds decide, the Survival Study's day-1 check sells a dead one, every fill graded against CoinGecko like the Execution Quality Report), beside a random twin. No money moves: no wallet, no key, real Jupiter quotes only. Code in [execution-quality/src/ltbot.js](execution-quality/src/ltbot.js).
+
+Not advice. Built during the hackathon from 1 December 2026; see each folder's README for what is new.
