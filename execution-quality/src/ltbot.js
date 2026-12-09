@@ -17,6 +17,7 @@
 import { CK, LIQ_MIN, VOL_MIN, tables } from './survival.js';
 import { launches, now, sigOf } from './odds.js';
 
+export const GRADE_MAX = 50;
 export const BUY_USD = 20, BANK = 500, DAY_MAX = 8, OPEN_MAX = 20, GATE_PTS = 3, GATE_N = 20;
 const USDC = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', K1 = 1;   // CK[1] = day 1
 const isMint = m => /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(m || '');
@@ -52,12 +53,6 @@ async function token(m) {   // symbol, logo, decimals (Jupiter's token search)
   const d = await J('https://lite-api.jup.ag/tokens/v2/search?query=' + m).catch(() => null);
   const t = (d || []).find(x => x.id === m); return t ? { s: t.symbol, i: t.icon || null, dec: t.decimals } : null;
 }
-async function prices(ms) {   // Jupiter's price now, 50 a call
-  const o = {};
-  for (let i = 0; i < ms.length; i += 50) { const d = await J('https://lite-api.jup.ag/price/v3?ids=' + ms.slice(i, i + 50).join(',')).catch(() => null);
-    for (const [k, v] of Object.entries(d || {})) if (v && v.usdPrice > 0) o[k] = v.usdPrice; }
-  return o;
-}
 // a real quote, nothing sent: Ultra's order with no taker. amount in raw units -> raw out
 async function quote(inM, outM, amount) {
   const d = await J(`https://lite-api.jup.ag/ultra/v1/order?inputMint=${inM}&outputMint=${outM}&amount=${amount}`, 8000).catch(() => null);
@@ -90,12 +85,17 @@ export async function ltBotTick(env) {
   const db = env.DB; if (!db) return null; await tables(db); await botTables(db);
   const t = Math.floor(Date.now() / 1000), out = { sold: 0, bought: 0, looked: 0 };
   // EXITS
+  // marks written by the old Jupiter-price valuation on curve launches (x under 0.00001, peaks over 1000x): dropped, the sell quote marks again
+  await db.prepare('UPDATE lt_bot SET last = NULL, peak = 1 WHERE xat IS NULL AND (last < 0.00001 OR peak > 1000)').run();
   const open = (await db.prepare('SELECT * FROM lt_bot WHERE xat IS NULL').all()).results || [];
-  const P = await prices([...new Set(open.map(p => p.m))]);
+  // what each position would really sell for now: a real sell quote of what's left (Jupiter's price API and CoinGecko both read nonsense on
+  // brand-new curve launches, 12-09: positions marked at 0.00000002x); no quote = not known this tick (dead / day 7 still close it at $0)
+  const val = {}; for (const p of open) { const left = BigInt(p.raw) * BigInt(Math.round(p.lf * 1000)) / 1000n;
+    const o = left > 0n ? await quote(p.m, USDC, left.toString()) : null; if (o) val[p.id] = Number(o) / 1e6; }
   const dead = {}; if (open.length) { const r = await db.prepare(`SELECT m, liq, vol FROM lt_obs WHERE k = ${K1} AND m IN (${open.map(() => '?').join(',')})`).bind(...open.map(p => p.m)).all().catch(() => ({ results: [] }));
     for (const x of r.results || []) dead[x.m] = !((x.liq == null || x.liq >= LIQ_MIN) && x.vol >= VOL_MIN); }
   for (const p of open) {
-    const px = P[p.m], x = px ? px / p.px : null;
+    const x = val[p.id] != null && p.lf > 0 ? val[p.id] / (p.usd * p.lf) : null;
     if (x != null) await db.prepare('UPDATE lt_bot SET last = ?, lat = ?, peak = MAX(peak, ?) WHERE id = ?').bind(x, t, x, p.id).run();
     const age = (t - (p.la || p.at)) / 86400;
     let f = 0, why = null;
@@ -143,15 +143,19 @@ export async function ltBotView(env) {
   for (const w of ['gate', 'rand']) {
     const R = rows.filter(r => r.w === w), C = R.filter(r => r.xat), O = R.filter(r => !r.xat);
     const put = R.reduce((a, r) => a + r.usd, 0), got = R.reduce((a, r) => a + r.outu, 0), held = O.reduce((a, r) => a + r.usd * r.lf * (r.last || 0), 0);
-    const avg = A => { const v = A.filter(z => z != null); return v.length ? Math.round(10 * v.reduce((a, z) => a + z, 0) / v.length) / 10 : null; };
+    // a fill more than 50% off CoinGecko's price says CoinGecko had no real price for the coin then (a brand-new curve launch), not that the
+    // fill cost that much: such grades are counted apart (nr) and left out of the averages
+    const ok = z => z != null && Math.abs(z) <= GRADE_MAX;
+    const avg = A => { const v = A.filter(ok); return v.length ? Math.round(10 * v.reduce((a, z) => a + z, 0) / v.length) / 10 : null; };
     W[w] = { n: R.length, open: O.length, closed: C.length, won: C.filter(r => r.outu > r.usd).length, put, got: Math.round(got * 100) / 100, held: Math.round(held * 100) / 100,
       pnl: Math.round((got + held - put) * 100) / 100, ret: put ? Math.round(1000 * (got + held - put) / put) / 10 : null, cb: avg(R.map(r => r.cb)), cs: avg(R.map(r => r.cs)),
+      nr: R.filter(r => (r.cb != null && !ok(r.cb)) || (r.cs != null && !ok(r.cs))).length,
       best: R.length ? Math.max(...R.map(r => r.peak || 1)) : null,
-      trades: R.slice(0, 60).map(r => ({ id: r.id, m: r.m, s: r.s, i: r.i, lp: r.lp, at: r.at, la: r.la, usd: r.usd, lf: r.lf, x: r.last, peak: r.peak, px: r.px, mpx: r.mpx, cb: r.cb, cs: r.cs,
+      trades: R.slice(0, 60).map(r => ({ id: r.id, m: r.m, s: r.s, i: r.i, lp: r.lp, at: r.at, la: r.la, usd: r.usd, lf: r.lf, x: r.last, peak: r.peak, px: r.px, mpx: r.mpx, cb: ok(r.cb) ? r.cb : null, cs: ok(r.cs) ? r.cs : null, nr: (r.cb != null && !ok(r.cb)) || (r.cs != null && !ok(r.cs)) ? 1 : 0,
         out: Math.round(r.outu * 100) / 100, own: r.own, base: r.base, n: r.n, basis: r.basis, why: r.why, xat: r.xat })) };
   }
   const seen = ((await db.prepare('SELECT m, at, d FROM lt_bot_seen ORDER BY at DESC LIMIT 30').all()).results || []).map(r => { let d = {}; try { d = JSON.parse(r.d); } catch (e) {} return { m: r.m, at: r.at, ...d }; });
   const looked = (await db.prepare('SELECT COUNT(*) n, MIN(at) a0 FROM lt_bot_seen').first().catch(() => null)) || {};
-  return { at: Date.now(), rules: { usd: BUY_USD, bank: BANK, day: DAY_MAX, open: OPEN_MAX, gatePts: GATE_PTS, gateN: GATE_N, liq: LIQ_MIN, vol: VOL_MIN, ck: CK[K1] },
+  return { at: Date.now(), rules: { gradeMax: GRADE_MAX, usd: BUY_USD, bank: BANK, day: DAY_MAX, open: OPEN_MAX, gatePts: GATE_PTS, gateN: GATE_N, liq: LIQ_MIN, vol: VOL_MIN, ck: CK[K1] },
     looked: looked.n || 0, since: looked.a0 || null, wallets: W, seen };
 }

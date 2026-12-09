@@ -34,7 +34,7 @@
     let D = null, W = 'gate';
     el.innerHTML = `<div class="lb">
       <h1>The Long Tail Bot</h1>
-      <p class="sub">A practice wallet that trades brand-new Solana launches using our four Long Tail tools together, next to a twin that picks launches at random. No money moves: every buy and sale is a real Jupiter quote, recorded as if it had been sent, and every fill is graded against CoinGecko's price at that moment.</p>
+      <p class="sub">A practice wallet that trades brand-new Solana launches using our four Long Tail tools together, next to a twin that picks launches at random. No money moves: every buy and sale is a real Jupiter quote, recorded as if it had been sent, and every fill is graded against CoinGecko's price at that moment. An open position is worth what a real sell quote for it would bring now.</p>
       <div class="steps">
         <a href="${SITE}/scout/"><em>1 · FIND</em><b>Launch Scout</b><span>New launches on six launchpads, 20 minutes to 3 hours old, with their first blocks read.</span></a>
         <a href="${SITE}/survive/"><em>2 · DECIDE</em><b>Will It Survive?</b><span>Buy only when launches that started the same way lived past day 1 more often than their launchpad's average.</span></a>
@@ -46,12 +46,13 @@
     const side = (w, x) => `<div class="pn"><h2>${w === 'gate' ? 'Gated by the odds' : 'Random twin'}<small>${w === 'gate' ? 'buys only what passes' : 'same launches, picked by chance'}</small></h2>
       <div class="kv"><div><span>Return</span><b class="${cls(x.ret)}">${pct(x.ret)}</b></div><div><span>Profit / loss</span><b class="${cls(x.pnl)}">${usd(x.pnl)}</b></div>
       <div><span>Buys</span><b>${x.n}</b></div><div><span>Closed · won</span><b>${x.closed} · ${x.won}</b></div>
-      <div><span>Buy cost vs CoinGecko</span><b>${pct(x.cb)}</b></div><div><span>Sale cost vs CoinGecko</span><b>${pct(x.cs)}</b></div></div></div>`;
+      <div><span>Buy cost vs CoinGecko</span><b>${pct(x.cb)}</b></div><div><span>Sale cost vs CoinGecko</span><b>${pct(x.cs)}</b></div></div>
+      ${x.nr ? `<p class="note">${x.nr} ${x.nr === 1 ? 'fill' : 'fills'} left out of the cost averages: CoinGecko had no reliable price for the coin then (more than ${D.rules.gradeMax || 50}% from the fill).</p>` : ''}</div>`;
     const why = r => r.xat ? esc(r.why || '') : r.why ? esc(r.why) + ' · rest open' : 'open';
     const rows = x => x.trades.length ? `<div class="scroll"><table><tr><th class="l">Coin</th><th>Bought</th><th class="hm">Odds like it · launchpad</th><th>Buy cost</th><th>Now</th><th>Back so far</th><th class="l">Exit</th></tr>
       ${x.trades.map(r => `<tr><td class="l">${r.i ? `<img src="${esc(r.i)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : ''}<a href="${SITE}/token/${esc(r.m)}">${esc(tk(r.s))}</a><small>${esc(LP[r.lp] || r.lp || '')}</small></td>
         <td>${ago(r.at)}<small>${usd(r.usd)}</small></td><td class="hm">${r.own != null ? r.own.toFixed(1) + '% · ' + (r.base ?? 0).toFixed(1) + '%' : '–'}<small>${esc(r.basis || '')}</small></td>
-        <td class="${cls(r.cb == null ? null : -r.cb)}">${pct(r.cb)}</td><td class="${cls(r.x == null ? null : r.x - 1)}">${r.x != null ? r.x.toFixed(2) + 'x' : '–'}<small>best ${(r.peak || 1).toFixed(2)}x</small></td>
+        <td class="${cls(r.cb == null ? null : -r.cb)}">${r.nr && r.cb == null ? '–<small>no CoinGecko price</small>' : pct(r.cb)}</td><td class="${cls(r.x == null ? null : r.x - 1)}">${r.x != null ? r.x.toFixed(2) + 'x' : '–'}<small>best ${(r.peak || 1).toFixed(2)}x</small></td>
         <td>${usd(r.out)}<small>${Math.round(100 * (1 - r.lf))}% sold</small></td><td class="l">${why(r)}</td></tr>`).join('')}</table></div>` : '<div class="dim">No trades yet: it waits for launches that pass.</div>';
     const draw = () => {
       if (!D || D.error) { O.innerHTML = `<div class="pn dim">${esc(D?.error || 'Could not load the bot.')}</div>`; return; }
