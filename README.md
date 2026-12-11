@@ -1,6 +1,6 @@
 # Terminal 7 · Long Tail
 
-Four entries to the CoinGecko x Superteam **Long Tail** hackathon, one folder each. Every folder is its own app: its own README, demo script, tests and Cloudflare Worker. All four are live on [terminal7.xyz](https://terminal7.xyz).
+Entries to the CoinGecko x Superteam **Long Tail** hackathon, one folder each. Every folder is its own app with its own README. The four web apps are live on [terminal7.xyz](https://terminal7.xyz); `seeker-app` is the native Android app.
 
 | Track | Folder | Live |
 |---|---|---|
@@ -8,6 +8,7 @@ Four entries to the CoinGecko x Superteam **Long Tail** hackathon, one folder ea
 | Trading & Financial Markets | [execution-quality](execution-quality/) (with the Long Tail Bot) | [terminal7.xyz/execution](https://terminal7.xyz/execution/) · [terminal7.xyz/ltbot](https://terminal7.xyz/ltbot/) |
 | AI Agents | [launch-scout](launch-scout/) | [terminal7.xyz/scout](https://terminal7.xyz/scout/) |
 | Consumer Apps | [will-it-survive](will-it-survive/) | [terminal7.xyz/survive](https://terminal7.xyz/survive/) |
+| Seeker Mobile | [seeker-app](seeker-app/) (Android, Mobile Wallet Adapter) | APK in the folder's releases |
 
 ## Run one
 
