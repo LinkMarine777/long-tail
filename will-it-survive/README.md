@@ -19,7 +19,7 @@ You need Node 20+.
 ```bash
 git clone https://github.com/LinkMarine777/long-tail && cd long-tail/will-it-survive
 npm install
-cp .dev.vars.example .dev.vars   # optional: your CoinGecko API key (the hackathon's free Analyst plan works)
+cp .env.example .dev.vars   # optional: your CoinGecko API key (the hackathon's free Analyst plan works)
 npm run dev                      # http://localhost:8787
 ```
 

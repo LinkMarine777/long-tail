@@ -38,7 +38,7 @@
       <div class="sug" id="svS" hidden></div>
       <div id="svO"></div>
       <div class="pn" style="margin-top:12px"><h2>Just launched</h2><div class="nl" id="svN"><div class="dim">Loading…</div></div></div>
-      <div class="cg">Data from <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a>. History of similar launches, not a prediction, not advice.</div>
+      <div class="cg">Data provided by <a href="https://www.coingecko.com/?utm_source=terminal7&utm_medium=referral" target="_blank" rel="noopener">CoinGecko</a>. History of similar launches, not a prediction, not advice.</div>
     </div>`;
     const q = el.querySelector('#svQ'), sug = el.querySelector('#svS'), out = el.querySelector('#svO');
     let timer = 0, seq = 0;
@@ -104,7 +104,7 @@
       g.fillStyle = '#e8ecf6'; g.font = '600 40px Geist, system-ui, sans-serif'; g.fillText(line.slice(0, 56), 90, 420);
       g.fillStyle = '#8592b3'; g.font = '500 26px Geist, system-ui, sans-serif';
       if (H) g.fillText(`${H.n.toLocaleString()} launches like it · alive = $5K+ in pools and $1K+ traded`, 90, 478);
-      g.fillText('Data from CoinGecko · terminal7.xyz', 90, 548);
+      g.fillText('Data provided by CoinGecko · terminal7.xyz', 90, 548);
       const blob = await new Promise(r => c.toBlob(r, 'image/png')), name = 'will-it-survive-' + String(o.s || 'coin').replace(/[^\w]/g, '') + '.png';
       const file = new File([blob], name, { type: 'image/png' });
       if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); return; } catch (e) {} }

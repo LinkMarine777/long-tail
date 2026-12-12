@@ -1,6 +1,6 @@
-# execution-quality (Terminal 7 x CoinGecko Long Tail)
+# execution-quality (Terminal 7, CoinGecko x Superteam Long Tail hackathon)
 #   npm install
-#   cp .dev.vars.example .dev.vars        (put your own CoinGecko key in it, or leave it empty: keyless mode)
+#   cp .env.example .dev.vars        (put your own CoinGecko key in it, or leave it empty: keyless mode)
 #   npm run dev                           -> http://localhost:8787
 name = "execution-quality"
 main = "src/worker.js"

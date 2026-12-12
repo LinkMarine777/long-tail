@@ -24,7 +24,7 @@ You need Node 20+.
 ```bash
 git clone https://github.com/LinkMarine777/long-tail && cd long-tail/long-tail-bot
 npm install
-cp .dev.vars.example .dev.vars   # optional: your CoinGecko API key (the hackathon's free Analyst plan works)
+cp .env.example .dev.vars   # optional: your CoinGecko API key (the hackathon's free Analyst plan works)
 npm run dev                      # http://localhost:8787
 curl -X POST http://localhost:8787/api/tick   # run one collector + bot step now (the cron does it every 10 minutes)
 npm test

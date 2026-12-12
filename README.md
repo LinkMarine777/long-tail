@@ -18,7 +18,7 @@ Plus [long-tail-bot](long-tail-bot/) ([terminal7.xyz/ltbot](https://terminal7.xy
 git clone https://github.com/LinkMarine777/long-tail
 cd long-tail/execution-quality      # or any web app's folder (long-tail-bot too)
 npm install
-cp .dev.vars.example .dev.vars      # optional: your own CoinGecko API key
+cp .env.example .dev.vars         # optional: your own CoinGecko API key
 npm run dev                         # http://localhost:8787
 npm test
 ```

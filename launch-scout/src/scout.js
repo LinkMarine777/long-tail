@@ -77,7 +77,7 @@ export async function scoutRpc(env, msg, deps = {}) {
   const { id, method, params = {} } = msg;
   if (id === undefined || id === null) return null;   // a notification
   if (method === 'initialize') return rpc(id, { protocolVersion: PROTO, capabilities: { tools: { listChanged: false } },
-    serverInfo: { name: 'launch-scout', title: 'Launch Scout (Terminal 7 x CoinGecko)', version: '1.0.0' },
+    serverInfo: { name: 'launch-scout', title: 'Launch Scout (Terminal 7)', version: '1.0.0' },
     instructions: 'Solana launch data from CoinGecko. survival_odds before judging a new coin; new_launches to see what just launched; launchpad_survival to compare launchpads; swap_cost to audit a wallet\'s execution. Odds are history, not a prediction or advice.' });
   if (method === 'ping') return rpc(id, {});
   if (method === 'tools/list') return rpc(id, { tools: TOOLS });

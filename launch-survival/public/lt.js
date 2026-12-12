@@ -8,7 +8,7 @@
   const pc = (a, b) => b ? Math.round(1000 * a / b) / 10 : null;
   const ago = t => { const s = Date.now() / 1000 - t; return s < 3600 ? Math.max(1, Math.round(s / 60)) + 'm' : s < 86400 ? Math.round(s / 3600) + 'h' : Math.round(s / 86400) + 'd'; };
   const tk = s => '$' + esc(String(s || '?').replace(/^\$/, '').slice(0, 14));
-  const CG = '<div class="cg">Data from <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a>';
+  const CG = '<div class="cg">Data provided by <a href="https://www.coingecko.com/?utm_source=terminal7&utm_medium=referral" target="_blank" rel="noopener">CoinGecko</a>';
   const COL = { 'pump-fun': '--bl2', stonkfun: '--gn', 'letsbonk-fun': '--am', 'bags-fm': '--vi', 'raydium-launchlab': '--tl', 'boop-fun': '--rd', 'meteora-dbc': '--ink' };
   const CKL = d => d < 1 ? '1 h' : d + ' d';
   const MINN = 20;   // a share needs 20+ launches to be shown

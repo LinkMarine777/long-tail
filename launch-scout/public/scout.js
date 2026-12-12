@@ -27,7 +27,7 @@ tools: [{ type: "mcp_toolset", mcp_server_name: "launch-scout" }]</pre></div>
       <div class="pn" style="margin-top:12px"><h2>Try a tool</h2>
         <form class="try" id="scF"><select id="scN"></select><input id="scA" placeholder="mint / wallet / launchpad (optional)"><button class="btn">Run</button></form>
         <div class="ans" id="scO">Pick a tool and run it. This is the same answer an agent gets.</div></div>
-      <div class="cg">Data from <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko</a>. Odds are history, not a prediction, not advice.</div>
+      <div class="cg">Data provided by <a href="https://www.coingecko.com/?utm_source=terminal7&utm_medium=referral" target="_blank" rel="noopener">CoinGecko</a>. Odds are history, not a prediction, not advice.</div>
     </div>`;
     const T = el.querySelector('#scT'), N = el.querySelector('#scN'), A = el.querySelector('#scA'), O = el.querySelector('#scO');
     let tools = [];
