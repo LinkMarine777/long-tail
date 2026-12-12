@@ -1,0 +1,7 @@
+# Your own CoinGecko API key (the hackathon's free Analyst plan, or any paid plan). Leave empty to run keyless:
+# keyless mode uses CoinGecko's public GeckoTerminal API (fewer launches, no past cohorts, swaps read from the chain).
+COINGECKO_API_KEY=
+# Optional: your own Solana RPC (default: the public mainnet RPC)
+SOLANA_RPC=
+# Optional: a tokens.xyz key (the Solana Foundation's token registry). Both pages then note coins it flags.
+TOKENS_API_KEY=

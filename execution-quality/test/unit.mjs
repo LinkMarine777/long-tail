@@ -44,10 +44,4 @@ ok(tf.swap && Math.abs(tf.swap.tax.in - 3) < 1e-9 && tf.swap.tax.out === 0, 'tra
 const R3 = { swaps: [{ sig: 't', t: 1796200000, in: { m: A, a: 100 }, out: { m: SOL, a: 0.485 }, tax: tf.swap.tax, pin: 1, pout: 200, fee: 0.000005 }], tok: { [A]: { s: 'A', liq: 50000 }, [SOL]: { s: 'SOL', liq: 5e7 } } };
 summarize(R3);
 ok(Math.abs(R3.swaps[0].tax - 3) < 1e-9 && Math.abs(R3.swaps[0].impact - 0) < 1e-9 && Math.abs(R3.sum.tax - 3) < 1e-9, 'tax counted apart from the price impact');
-// the Long Tail Bot's gate: launches that started like this one must have lived past day 1 more often than their launchpad's average
-{ const { gateOf } = await import('../src/ltbot.js'); const S = [];
-  for (let i = 0; i < 40; i++) S.push({ lp: 'x', src: 'past', sig: { big: 0, dump: 0 }, o: { 1: i < 6 ? 1 : 0 } });
-  for (let i = 0; i < 60; i++) S.push({ lp: 'x', src: 'past', sig: { big: 1, dump: 0 }, o: { 1: i < 2 ? 1 : 0 } });
-  const a = gateOf(S, { lp: 'x', sig: { big: 0, dump: 0 } }), b = gateOf(S, { lp: 'x', sig: { big: 1, dump: 0 } }), c = gateOf(S, { lp: 'y', sig: { big: 0, dump: 0 } });
-  ok(a.pass === 1 && a.own === 15 && a.base === 8 && b.pass === 0 && c.pass === 0, 'bot: buys only what beats its launchpad, never on too little history'); }
 console.log(fails ? fails + ' failed' : 'all good'); process.exit(fails ? 1 : 0);

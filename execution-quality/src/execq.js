@@ -12,7 +12,7 @@
 // each swap's fee and the programs it used (without a key the swaps themselves are read from the chain too).
 // The report is built a few steps per request (the page asks again until it's done) and kept 1 hour (D1 lt_eq), prices for good (lt_px).
 
-import { cg, hasKey, source, flushUse, num, addrOf, sec, paused } from './cg.js';
+import { rpcU, cg, hasKey, source, flushUse, num, addrOf, sec, paused } from './cg.js';
 
 const SOL = 'So11111111111111111111111111111111111111112';
 const TP_SINCE = 1796176000;   // 12-02: pools picked before pickPool() are picked again
@@ -46,7 +46,7 @@ async function tables(db) {
   ]);
 }
 const defRpc = env => async (method, params) => {
-  const r = await fetch(env.SOLANA_RPC || 'https://api.mainnet-beta.solana.com', { method: 'POST', headers: { 'content-type': 'application/json' },
+  const r = await fetch(rpcU(env.SOLANA_RPC) || 'https://api.mainnet-beta.solana.com', { method: 'POST', headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }), signal: AbortSignal.timeout(12000) });
   const d = await r.json(); if (d.error) throw new Error(d.error.message); return d.result;
 };

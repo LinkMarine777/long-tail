@@ -13,7 +13,7 @@
 // lt_ask; its liquidity + volume now (1), kept 10 minutes. A followed launch costs one call (now) at most.
 
 import { cg, hasKey, num, addrOf, sec } from './cg.js';
-import { LPS, CK, LIQ_MIN, VOL_MIN, alive, firstBlocks, tables } from './survival.js';
+import { LPS, CK, LIQ_MIN, VOL_MIN, alive, firstBlocks, tables, lpFix } from './survival.js';
 
 export const MINN = 20;
 const ASK_KEEP = 6 * 3600, NOW_KEEP = 600, SET_KEEP = 1800;   // the study set read once per isolate every 30 min (D1 rows read)
@@ -25,11 +25,15 @@ async function askTable(db) {
   await db.prepare('CREATE TABLE IF NOT EXISTS lt_ask (m TEXT PRIMARY KEY, at INTEGER NOT NULL, v TEXT NOT NULL)').run().catch(() => {});
 }
 
-// every followed launch with its checkpoints: [{lp, sig, src, o: {k: alive}}], kept per isolate 30 minutes
+// every followed launch with its checkpoints: [{lp, sig, src, o: {k: alive}}], kept per isolate 30 minutes. (12-09) With a KV namespace (kv) the
+// built set is also kept there for every isolate (KV 'lt:set', 30 min): reading it whole joined lt_launch x lt_obs (~430K rows) in each isolate
+// was one of the bot's biggest D1 reads and helped tip D1 into "overloaded".
 let SET = null, SET_AT = 0;
-export async function launches(db) {
+export async function launches(db, kv) {
   if (SET && Date.now() - SET_AT < SET_KEEP * 1000) return SET;
-  const r = await db.prepare('SELECT l.m, l.lp, l.src, l.b0, o.k, o.liq, o.vol FROM lt_launch l JOIN lt_obs o ON o.m = l.m').all().catch(() => ({ results: [] }));
+  if (kv) { try { const c = await kv.get('lt:set', 'json'); if (c && Date.now() - c.at < SET_KEEP * 1000) { SET = c.s.map(x => ({ lp: x[0], src: x[1], sig: x[2], o: x[3] })); SET_AT = c.at; return SET; } } catch (e) {} }
+  const r = await db.prepare('SELECT l.m, l.lp, l.src, l.b0, o.k, o.liq, o.vol FROM lt_launch l JOIN lt_obs o ON o.m = l.m').all().catch(() => null);
+  if (!r) return SET || [];   // D1 refused (overloaded): keep what we had, don't remember an empty study
   const by = {};
   for (const x of r.results || []) {
     const L = by[x.src + x.m] ||= { lp: x.lp, src: x.src, sig: null, o: {} };
@@ -37,6 +41,7 @@ export async function launches(db) {
     L.o[x.k] = alive(x) ? 1 : 0;
   }
   SET = Object.values(by); SET_AT = Date.now();
+  if (kv && SET.length) { try { await kv.put('lt:set', JSON.stringify({ at: SET_AT, s: SET.map(L => [L.lp, L.src, L.sig, L.o]) }), { expirationTtl: 3 * 3600 }); } catch (e) {} }
   return SET;
 }
 
@@ -80,6 +85,7 @@ async function facts(env, db, m) {
   const d = await cg(env, `/networks/solana/tokens/${m}/pools`, { page: 1 });
   const P = (d.data || []).map(p => ({ pool: p.attributes?.address, at: sec(p.attributes?.pool_created_at), dex: p.relationships?.dex?.data?.id }))
     .filter(x => x.pool && x.at).sort((a, b) => a.at - b.at);
+  if (P[0]) P[0].dex = await lpFix(env, db, P[0].pool, P[0].dex);   // StonkFun coins CoinGecko files as LaunchLab
   const F = { pool: P[0]?.pool || null, lp: P[0] && LPS[P[0].dex] ? P[0].dex : null, dex: P[0]?.dex || null, at: P[0]?.at || null, f: null };
   // its first 15 minutes of trades (Analyst plan; a launch older than CoinGecko keeps trades for is left without)
   if (F.pool && hasKey(env)) {
@@ -109,7 +115,7 @@ export async function survivalOdds(env, m) {
   const [F, N] = await Promise.all([facts(env, db, m), now(env, m)]);
   const t = Math.floor(Date.now() / 1000), age = F.at ? (t - F.at) / 86400 : null;
   const c = { lp: F.lp, sig: sigOf(F.f), age: age ?? 0, alive: N.liq >= LIQ_MIN && N.vol >= VOL_MIN, vol: N.vol };
-  const odds = oddsFrom(await launches(db), c);
+  const odds = oddsFrom(await launches(db, env.SEEN || env.KV), c);
   const signs = F.f?.ok ? [F.f.sh >= 20 && 'Blocks 0-5 took ' + F.f.sh + '% of the first 15 minutes of buying', F.f.n >= 2 && F.f.d >= 50 && F.f.d + '% of the first buyers sold inside a minute',
     F.f.n >= 10 && F.f.n + ' wallets bought in blocks 0-5', F.f.n === 1 && 'One wallet alone in blocks 0-5'].filter(Boolean) : [];
   return { m, s: N.s || F.s || null, n: N.n, i: N.i, px: N.px, mc: N.mc, lp: F.lp, lpName: F.lp ? LPS[F.lp] : (F.dex || null), at: F.at, age,
@@ -124,7 +130,7 @@ export async function newLaunches(env, lp, limit = 20) {
   const r = await db.prepare(`SELECT l.m, l.lp, l.at, l.s, l.liq0, l.b0, l.pool, (SELECT liq FROM lt_obs o WHERE o.m = l.m ORDER BY k DESC LIMIT 1) liq,
     (SELECT vol FROM lt_obs o WHERE o.m = l.m ORDER BY k DESC LIMIT 1) vol FROM lt_launch l WHERE l.src = 'live'${q} ORDER BY l.at DESC LIMIT ?`).bind(...b, 3 * Math.min(50, Math.max(1, limit | 0))).all();
   const seen = new Set(); r.results = (r.results || []).filter(x => !seen.has(x.m) && seen.add(x.m)).slice(0, Math.min(50, Math.max(1, limit | 0)));   // a coin with several pools once
-  const S = await launches(db), t = Math.floor(Date.now() / 1000);
+  const S = await launches(db, env.SEEN || env.KV), t = Math.floor(Date.now() / 1000);
   return (r.results || []).map(x => { let f = null; try { f = x.b0 ? JSON.parse(x.b0) : null; } catch (e) {}
     const age = (t - x.at) / 86400, liq = x.liq ?? x.liq0 ?? 0, vol = x.vol ?? 0;
     const o = oddsFrom(S, { lp: x.lp, sig: sigOf(f), age: Math.min(age, 1 / 24 - 1e-6), alive: liq >= LIQ_MIN && vol >= VOL_MIN, vol });

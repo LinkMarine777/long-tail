@@ -12,7 +12,7 @@
 //                    no liquidity history exists, so past cohorts are judged by volume and shown apart
 // Tables (D1): lt_launch (one row a launch), lt_obs (one row a launch a checkpoint).
 
-import { cg, hasKey, source, usage, flushUse, num, addrOf, sec } from './cg.js';
+import { rpcU, cg, hasKey, source, usage, flushUse, num, addrOf, sec } from './cg.js';
 
 export const LPS = { 'pump-fun': 'pump.fun', 'stonkfun': 'StonkFun', 'letsbonk-fun': 'letsbonk', 'bags-fm': 'Bags', 'raydium-launchlab': 'LaunchLab', 'boop-fun': 'boop',
   'meteora-dbc': 'Meteora DBC',   // the shared bonding curve many launchpads run on (Believe, Jupiter Studio and others): CoinGecko lists them as one
@@ -40,6 +40,7 @@ export async function tables(db) {
   ]);
   await db.prepare('ALTER TABLE lt_launch ADD COLUMN rg TEXT').run().catch(() => {});   // (12-01) the token registry's read of the coin
   await db.prepare('ALTER TABLE lt_launch ADD COLUMN rgat INTEGER').run().catch(() => {});
+  await db.prepare('ALTER TABLE lt_launch ADD COLUMN pc INTEGER').run().catch(() => {});   // (12-09) the LaunchLab platform read: 1 read, -1 no account
 }
 const st = async (db, k) => { try { return JSON.parse((await db.prepare('SELECT v FROM lt_state WHERE k = ?').bind(k).first())?.v || 'null'); } catch (e) { return null; } };
 const stSet = (db, k, v) => db.prepare('INSERT INTO lt_state (k, v) VALUES (?, ?) ON CONFLICT (k) DO UPDATE SET v = excluded.v').bind(k, JSON.stringify(v)).run();
@@ -157,6 +158,49 @@ async function pastBlocks(env, db, log) {
   return n;
 }
 
+// 3a. StonkFun runs on Raydium LaunchLab, and CoinGecko files about a third of its new coins as plain LaunchLab (12-09, owner: "a lot of stonk
+// coins are launched on launch lab"; Jupiter's launchpad field mislabels them too). The pool account names its platform: a LaunchLab pool's
+// platform_config at bytes 173-205 (checked 12-09 on StonkFun's 100 newest: the coin's mint at 205). StonkFun's platform configs = SF_PC plus any
+// seen on a pool CoinGecko itself files as stonkfun (learned, lt_state 'sfpc'). One getMultipleAccounts per 100 pools on Solana's public RPC.
+const LANCH = 'LanMV9sAd7wArD4vJFi2qDdfnVhFxYSUg6eADduJ3uj', LPC_TICK = 300;
+export const SF_PC = ['6BwHHDg3u1854jC8PDLXvR4spTcLNaoBxLJNGC4nTESt', '4E876qZTE9FJMrBzgVtBrSrzz2TLivB5Y5QXPjB4gZL7', '66CwTvzppcUfUhs7XXyMFw9jAovokjxJQq9vm64P89BX',
+  '5SNwWxf9orfhfEiMdpUdkyUNdpk2N7WSZcG8yPbiriYH', 'CUqSiwPs6C4WyntMgaFazLp7wYQfaLp5URbjUP9V7SNi'];
+const B58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+const b58 = b => { let n = 0n; for (const x of b) n = n * 256n + BigInt(x); let s = ''; while (n > 0n) { s = B58[Number(n % 58n)] + s; n /= 58n; } for (const x of b) { if (x) break; s = '1' + s; } return s; };
+// pools -> {pool: platform config | null (no account / not a LaunchLab pool)}
+export async function lpPlatforms(env, pools) {
+  const out = {};
+  for (let i = 0; i < pools.length; i += 100) {
+    const part = pools.slice(i, i + 100); let v = null;
+    for (const url of ['https://api.mainnet-beta.solana.com', 'https://solana-rpc.publicnode.com', rpcU(env.SOLANA_RPC)].filter(Boolean)) {
+      try { const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(10000),
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'getMultipleAccounts', params: [part, { encoding: 'base64', dataSlice: { offset: 173, length: 32 } }] }) });
+        v = (await r.json())?.result?.value; if (v) break; } catch (e) {}
+    }
+    if (!v) throw new Error('RPC did not answer');
+    part.forEach((p, j) => { const a = v[j]; out[p] = a && a.owner === LANCH ? b58(Uint8Array.from(atob(a.data[0]), c => c.charCodeAt(0))) : null; });
+  }
+  return out;
+}
+export async function stonkPcs(db) { return new Set([...SF_PC, ...((await st(db, 'sfpc')) || [])]); }
+// one pool's launchpad, corrected (for a coin the study doesn't follow)
+export async function lpFix(env, db, pool, dex) {
+  if (dex !== 'raydium-launchlab' || !pool) return dex;
+  try { const pc = (await lpPlatforms(env, [pool]))[pool]; return pc && (await stonkPcs(db)).has(pc) ? 'stonkfun' : dex; } catch (e) { return dex; }
+}
+async function relabel(env, db, log) {
+  const r = await db.prepare("SELECT pool, lp FROM lt_launch WHERE pc IS NULL AND lp IN ('raydium-launchlab', 'stonkfun') ORDER BY at DESC LIMIT ?").bind(LPC_TICK).all();
+  const rows = r.results || []; if (!rows.length) return 0;
+  const P = await lpPlatforms(env, rows.map(x => x.pool));
+  const SF = await stonkPcs(db), learn = new Set();
+  for (const x of rows) if (x.lp === 'stonkfun' && P[x.pool] && !SF.has(P[x.pool])) { learn.add(P[x.pool]); SF.add(P[x.pool]); }
+  if (learn.size) { await stSet(db, 'sfpc', [...SF].filter(k => !SF_PC.includes(k))); log.push('new StonkFun platform: ' + [...learn].join(',')); }
+  let moved = 0;
+  await db.batch(rows.map(x => { const to = x.lp === 'raydium-launchlab' && P[x.pool] && SF.has(P[x.pool]); if (to) moved++;
+    return db.prepare('UPDATE lt_launch SET pc = ?, lp = ? WHERE pool = ?').bind(P[x.pool] ? 1 : -1, to ? 'stonkfun' : x.lp, x.pool); }));
+  return moved;
+}
+
 // 3b. the token registry (the Solana Foundation's tokens.xyz), when the host passes deps.reg(mints) -> {mint: {v, a, w} | null}:
 // is the coin verified, under an advisory (caution / compromised / blocked), or flagged as sharing a known coin's name or ticker.
 // Read once, an hour after launch (the registry's own checks need the coin to exist for a while).
@@ -215,6 +259,7 @@ export async function survivalTick(env, deps = {}) {
   out.checks = await checkpoints(env, db, log).catch(e => (log.push('checks: ' + e.message), null));
   out.b0 = await blocks(env, db, log).catch(e => (log.push('blocks: ' + e.message), 0));
   out.pb = await pastBlocks(env, db, log).catch(e => (log.push('past blocks: ' + e.message), 0));
+  out.lpfix = await relabel(env, db, log).catch(e => (log.push('relabel: ' + e.message), 0));
   out.reg = await registry(env, db, deps, log).catch(e => (log.push('registry: ' + e.message), 0));
   out.past = await past(env, db, log).catch(e => (log.push('past: ' + e.message), 0));
   out.ms = Date.now() - t0; out.log = log.slice(0, 12);

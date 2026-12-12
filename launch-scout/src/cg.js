@@ -73,3 +73,6 @@ export const num = x => { const n = +x; return Number.isFinite(n) ? n : null; };
 export const addrOf = id => String(id || '').replace(/^solana_/, '');
 export const paused = () => Date.now() < pausedTill;
 export const sec = t => Math.floor(Date.parse(t) / 1000) || null;
+
+// SOLANA_RPC may be a bare Helius key (the bot's setting is): make it a URL
+export const rpcU = v => { v = String(v || '').trim(); return !v ? '' : /^https?:\/\//i.test(v) ? v : /^[0-9a-f-]{30,40}$/i.test(v) ? 'https://mainnet.helius-rpc.com/?api-key=' + v : ''; };

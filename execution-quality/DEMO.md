@@ -15,10 +15,6 @@ Record at 1440 px wide on terminal7.xyz/execution, dark mode, cursor visible. On
 | 2:35 | Paste another wallet (a trader's), quick result | "Works for any wallet. No profits shown: just whether your trades were executed well." |
 | 2:50 | Footer credit | "CoinGecko wallet trades, pools and minute OHLCV, plus the Solana chain." |
 
-## Extra scene: the Long Tail Bot (if time allows, else its own 1-minute cut)
+## The Long Tail Bot
 
-| Time | Show | Say |
-| --- | --- | --- |
-| 0:00 | terminal7.xyz/ltbot, the four steps | "All four of our tools in one loop: Scout finds the launch, Will It Survive? decides, the Survival Study sells it once it's dead, and every fill is graded against CoinGecko like this report." |
-| 0:20 | Gated vs random twin | "Next to it, a twin buying launches at random with the same money and exits. The gate only counts if it beats luck." |
-| 0:35 | The trades table, buy cost column | "No money moves: each trade is a real Jupiter quote, and here's what each fill cost against CoinGecko's price." |
+Its own 1-minute cut: [long-tail-bot/DEMO.md](../long-tail-bot/DEMO.md).

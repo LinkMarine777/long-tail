@@ -111,7 +111,7 @@ export async function ltBotTick(env) {
     AND NOT EXISTS (SELECT 1 FROM lt_bot_seen z WHERE z.m = l.m) ORDER BY l.at DESC LIMIT 40`).bind(t - 3 * 3600, t - 1200).all()).results || [])
     .map(x => { let f = null; try { f = JSON.parse(x.b0); } catch (e) {} return { ...x, sig: f?.ok ? sigOf(f) : null }; }).filter(x => isMint(x.m));
   if (!C.length) return out;
-  const S = await launches(db);
+  const S = await launches(db, env.SEEN || env.KV);
   const cnt = async w => (await db.prepare('SELECT SUM(CASE WHEN at >= ? THEN 1 ELSE 0 END) d, SUM(CASE WHEN xat IS NULL THEN 1 ELSE 0 END) o FROM lt_bot WHERE w = ?').bind(day0, w).first()) || {};
   const room = async w => { const c = await cnt(w); return (c.d || 0) < DAY_MAX && (c.o || 0) < OPEN_MAX; };
   const aliveNow = async x => { if (x.now === undefined) x.now = await now(env, x.m).catch(() => null); return !!x.now && x.now.liq >= LIQ_MIN && x.now.vol >= VOL_MIN; };
