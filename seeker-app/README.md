@@ -7,7 +7,7 @@ A native Android app for the **Seeker Mobile** track of the CoinGecko x Supertea
 official CLI (`npx solana-mobile@latest create`, template `expo-web3js-minimal`). It is the mobile version of Terminal 7's Degen Emulator
 (terminal7.xyz/degen, built during the hackathon) with the four Long Tail tools inside it. Every screen is native React Native: no web views.
 
-> Download the APK: **[terminal7-seeker-1.3.0.apk](https://github.com/LinkMarine777/long-tail/raw/main/seeker-app/release/terminal7-seeker-1.3.0.apk)** (Android, signed with the debug key).
+> Download the APK: **[terminal7-seeker-1.3.1.apk](https://github.com/LinkMarine777/long-tail/raw/main/seeker-app/release/terminal7-seeker-1.3.1.apk)** (Android, signed with the debug key).
 > Already installed? The app checks for a newer version when it opens and offers it (see *Updates* below).
 
 <!-- screenshots: replace with phone captures -->
