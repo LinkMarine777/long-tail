@@ -6,10 +6,11 @@ import { FlatList, Pressable, TextInput, View } from 'react-native'
 import { C, F } from '@/constants/theme'
 import { Ic } from '@/components/icons'
 import { Activity, CgCredit, Chips, Dim, Logo, Row, Seg, Sheet, T, upDn } from '@/components/ui'
-import { Asset, findCoins, launches, majors, trending, vol24 } from '@/utils/api'
+import { useWatch } from '@/features/watch'
+import { Asset, assetsOf, findCoins, launches, majors, trending, vol24 } from '@/utils/api'
 import { ago, pct, px, usd } from '@/utils/fmt'
 
-export type ListK = 'trend' | 'new' | 'maj'
+export type ListK = 'trend' | 'new' | 'maj' | 'watch'
 export const LPS: [string, string][] = [
   ['stonkfun', 'StonkFun'],
   ['', 'All'],
@@ -28,13 +29,40 @@ const NLP: Record<string, string> = {
   '': '',
 }
 export function useList(k: ListK, lp: string) {
+  const w = useWatch()
   return useQuery({
-    queryKey: ['list', k, k === 'maj' ? '' : lp],
-    queryFn: () => (k === 'maj' ? majors() : trending(lp)),
+    queryKey: ['list', k, k === 'maj' ? '' : k === 'watch' ? w.join(',') : lp],
+    queryFn: () =>
+      k === 'maj'
+        ? majors()
+        : k === 'watch'
+          ? assetsOf(w).then((r) => w.map((m) => r.find((a) => a.id === m)).filter(Boolean) as Asset[])
+          : trending(lp),
     enabled: k !== 'new',
     refetchInterval: 60000,
   })
 }
+// sort, as the Degen terminal's coin list filter
+export type SortK = 'pop' | 'vol' | 'mc' | 'hold' | 'chg'
+export const SORTS: [SortK, string][] = [
+  ['pop', 'Trending'],
+  ['vol', 'Volume'],
+  ['mc', 'Market cap'],
+  ['hold', 'Holders'],
+  ['chg', '24h gain'],
+]
+export const sortList = (l: Asset[], k: SortK) =>
+  k === 'pop'
+    ? l
+    : l.slice().sort((a, b) =>
+        k === 'vol'
+          ? vol24(b) - vol24(a)
+          : k === 'mc'
+            ? (b.mcap || 0) - (a.mcap || 0)
+            : k === 'hold'
+              ? (b.holderCount || 0) - (a.holderCount || 0)
+              : (b.stats24h?.priceChange || 0) - (a.stats24h?.priceChange || 0),
+      )
 
 export function CoinRow({ a, onPress }: { a: Asset; onPress: () => void }) {
   const ch = a.stats24h?.priceChange
@@ -94,7 +122,8 @@ export function CoinSheet({
   setLp: (l: string) => void
 }) {
   const [t, setT] = useState(''),
-    [q, setQ] = useState('')
+    [q, setQ] = useState(''),
+    [so, setSo] = useState<SortK>('pop')
   useEffect(() => {
     const h = setTimeout(() => setQ(t.trim()), 300)
     return () => clearTimeout(h)
@@ -150,15 +179,17 @@ export function CoinSheet({
             <Seg
               items={[
                 ['trend', 'Trending'],
-                ['new', 'New launches'],
-                ['maj', 'Majors & stocks'],
+                ['new', 'New'],
+                ['maj', 'Majors'],
+                ['watch', 'Watchlist'],
               ]}
               on={k}
               set={setK}
               caps={false}
               small
             />
-            {k !== 'maj' && <Chips items={LPS} on={lp} set={setLp} />}
+            {(k === 'trend' || k === 'new') && <Chips items={LPS} on={lp} set={setLp} />}
+            {k !== 'new' && <Chips items={SORTS} on={so} set={setSo} />}
           </>
         )}
       </View>
@@ -215,10 +246,16 @@ export function CoinSheet({
         />
       ) : (
         <FlatList
-          data={(list.data || []).filter((a) => a && a.id)}
+          data={sortList((list.data || []).filter((a) => a && a.id), so)}
           keyExtractor={(a) => a.id}
           renderItem={({ item }) => <CoinRow a={item} onPress={() => go(item.id)} />}
-          ListEmptyComponent={list.isLoading ? <Activity /> : <Dim style={{ padding: 16 }}>Nothing here.</Dim>}
+          ListEmptyComponent={
+            list.isLoading ? (
+              <Activity />
+            ) : (
+              <Dim style={{ padding: 16 }}>{k === 'watch' ? 'No coins yet. Tap the star next to a coin’s name to add it.' : 'Nothing here.'}</Dim>
+            )
+          }
           ListFooterComponent={
             <Dim size={12} style={{ textAlign: 'center', padding: 12 }}>
               Coin lists: Jupiter · 24 h volume {usd((list.data || []).reduce((s, a) => s + vol24(a), 0))}

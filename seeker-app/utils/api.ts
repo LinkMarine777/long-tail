@@ -219,11 +219,31 @@ export const TF = {
   '15m': ['15_MINUTE', 144],
   '1h': ['1_HOUR', 168],
   '4h': ['4_HOUR', 120],
+  '1D': ['1_DAY', 180],
 } as const
-export async function candles(m: string, tf: keyof typeof TF): Promise<Candle[]> {
-  const [iv, n] = TF[tf]
+// ALL = the coin's whole life on one chart: the smallest candle size that fits it in 300 candles
+const IVS: [string, number][] = [
+  ['1_MINUTE', 60],
+  ['5_MINUTE', 300],
+  ['15_MINUTE', 900],
+  ['1_HOUR', 3600],
+  ['4_HOUR', 14400],
+  ['1_DAY', 86400],
+  ['1_WEEK', 604800],
+]
+export const allIv = (createdAt?: string) => {
+  const age = createdAt ? (Date.now() - Date.parse(createdAt)) / 1000 : 3e7
+  return IVS.find(([, s]) => age / s <= 300) || IVS[IVS.length - 1]
+}
+export async function candles(
+  m: string,
+  tf: keyof typeof TF | 'ALL',
+  type: 'price' | 'mcap' = 'price',
+  createdAt?: string,
+): Promise<Candle[]> {
+  const [iv, n] = tf === 'ALL' ? [allIv(createdAt)[0], 300] : TF[tf]
   const d = await jj<any>(
-    JD + '/v2/charts/' + m + '?interval=' + iv + '&to=' + Date.now() + '&candles=' + n + '&type=price&quote=usd',
+    JD + '/v2/charts/' + m + '?interval=' + iv + '&to=' + Date.now() + '&candles=' + n + '&type=' + type + '&quote=usd',
   )
   return (d.candles || []).map((c: any) => [c.time, +c.open, +c.high, +c.low, +c.close, +(c.volume || 0)])
 }
@@ -363,3 +383,5 @@ export const simLp = (b: { m: string; sol: number; range: number }) =>
   req<{ me: Paper }>('/sim/lp', { method: 'POST', auth: true, body: b })
 export const simGrid = (b: { m: string; lo: number; hi: number; n: number; sol: number }) =>
   req<{ me: Paper }>('/sim/grid', { method: 'POST', auth: true, body: b })
+export const assetsOf = (ms: string[]) =>
+  ms.length ? jj<Asset[]>(JD + '/v1/assets/search?query=' + ms.slice(0, 50).join(',')).then((r) => r || []) : Promise.resolve([] as Asset[])

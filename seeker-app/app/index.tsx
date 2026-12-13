@@ -6,7 +6,7 @@ import { useQuery } from '@tanstack/react-query'
 import * as Clipboard from 'expo-clipboard'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useEffect, useRef, useState } from 'react'
-import { Animated, BackHandler, Linking, Pressable, RefreshControl, ScrollView, View } from 'react-native'
+import { Animated, BackHandler, Linking, Modal, Pressable, RefreshControl, ScrollView, useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { C } from '@/constants/theme'
 import { PriceChart } from '@/components/chart'
@@ -24,6 +24,7 @@ import { MenuSheet } from '@/components/menu'
 import { SOLM, TradeSheet } from '@/components/trade'
 import { Chip, Dim, Logo, Row, Seg, T, upDn } from '@/components/ui'
 import { UpdateBar } from '@/components/update'
+import { toggleWatch, useWatch } from '@/features/watch'
 import { asset, candles, derivs, TF, vol24 } from '@/utils/api'
 import { pct, px, short, usd } from '@/utils/fmt'
 
@@ -34,14 +35,28 @@ const AUTO = (createdAt?: string): TFK => {
   return age < 2 ? '1m' : age < 12 ? '5m' : age < 72 ? '15m' : '15m'
 }
 
+const Leg = ({ c, t }: { c: string; t: string }) => (
+  <Row gap={5}>
+    <View style={{ width: 14, height: 2, backgroundColor: c }} />
+    <T size={12} c={C.dim}>
+      {t}
+    </T>
+  </Row>
+)
+
 export default function Terminal() {
   const ins = useSafeAreaInsets()
+  const win = useWindowDimensions()
+  const watch = useWatch()
   const p = useLocalSearchParams<{ m?: string }>()
   const [m, setM] = useState<string>(p.m || SOLM)
-  const [tf, setTf] = useState<TFK | 'auto'>('auto')
-  const [tfOpen, setTfOpen] = useState(false)
+  const [tf, setTf] = useState<TFK | 'auto' | 'ALL'>('auto')
+  const [cm, setCm] = useState<null | 'tf' | 'fx' | 'heat'>(null)
+  const [pm, setPm] = useState<'price' | 'mcap'>('price')
+  const [ind, setInd] = useState<string[]>([])
+  const [full, setFull] = useState(false)
   const [mode, setMode] = useState<'line' | 'candle'>('line')
-  const [heat, setHeat] = useState(true)
+  const [heat, setHeat] = useState<'liq' | 'vol' | 'off'>('liq')
   const [dock, setDock] = useState<Dock>('pos')
   const [buy, setBuy] = useState(false)
   const [coins, setCoins] = useState<null | 'list' | 'find'>(null)
@@ -70,9 +85,9 @@ export default function Terminal() {
   })
 
   // a coin handed over from another page (the brain, Long Tail): follow it
-  const [pm, setPm] = useState(p.m)
-  if (p.m !== pm) {
-    setPm(p.m)
+  const [pPrev, setPPrev] = useState(p.m)
+  if (p.m !== pPrev) {
+    setPPrev(p.m)
     if (p.m) setM(p.m)
   }
   useEffect(() => {
@@ -99,8 +114,12 @@ export default function Terminal() {
   const list = useList(lk === 'new' ? 'trend' : lk, lp)
   const a = useQuery({ queryKey: ['asset', m], queryFn: () => asset(m), refetchInterval: 15000 })
   const A = a.data
-  const ctf: TFK = tf === 'auto' ? AUTO(A?.createdAt) : tf
-  const cs = useQuery({ queryKey: ['candles', m, ctf], queryFn: () => candles(m, ctf), refetchInterval: 20000 })
+  const ctf: TFK | 'ALL' = tf === 'auto' ? AUTO(A?.createdAt) : tf
+  const cs = useQuery({
+    queryKey: ['candles', m, ctf, pm, ctf === 'ALL' ? A?.createdAt : ''],
+    queryFn: () => candles(m, ctf, pm, A?.createdAt),
+    refetchInterval: 20000,
+  })
   const dv = useQuery({ queryKey: ['derivs', m], queryFn: () => derivs(m), refetchInterval: 60000 })
   const D = dv.data && (!dv.data.m || dv.data.m === m) ? dv.data : null
   const L = useLive(m, D)
@@ -218,6 +237,9 @@ export default function Terminal() {
                     <Ic n="copy" size={14} c={C.dim} />
                   </Row>
                 </Pressable>
+                <Pressable onPress={() => toggleWatch(m)} hitSlop={8} accessibilityLabel="Watchlist">
+                  <Ic n={watch.includes(m) ? 'star2' : 'star'} size={16} c={watch.includes(m) ? '#ffd23f' : C.dim} />
+                </Pressable>
                 <Pressable onPress={() => Linking.openURL('https://solscan.io/token/' + m)} hitSlop={8}>
                   <Ic n="out" size={15} c={C.dim} />
                 </Pressable>
@@ -283,7 +305,7 @@ export default function Terminal() {
 
         {/* the chart */}
         <View style={{ borderTopWidth: 1, borderTopColor: C.ln, backgroundColor: C.pn }}>
-          <Row gap={7} style={{ paddingHorizontal: 12, paddingVertical: 10 }}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingHorizontal: 12, paddingVertical: 10 }}>
             {tb(
               <>
                 <T w="m" size={13}>
@@ -291,34 +313,52 @@ export default function Terminal() {
                 </T>
                 <Ic n="chev" size={14} c={C.txt2} />
               </>,
-              () => setTfOpen(!tfOpen),
-              tfOpen || tf === 'auto',
+              () => setCm(cm === 'tf' ? null : 'tf'),
+              cm === 'tf' || tf === 'auto',
+            )}
+            {tb(
+              <T w="b" size={13} c={tf === 'ALL' ? C.ac2 : C.txt2}>
+                ALL
+              </T>,
+              () => setTf(tf === 'ALL' ? 'auto' : 'ALL'),
+              tf === 'ALL',
             )}
             {tb(<Ic n={mode === 'line' ? 'candle' : 'line'} size={18} c={C.txt2} />, () =>
               setMode(mode === 'line' ? 'candle' : 'line'),
             )}
             {tb(
-              <>
-                <Ic n="heat" size={17} c={heat ? C.ac2 : C.txt2} />
-                <T w="s" size={12.5} c={heat ? (C.dark ? C.ac2 : C.ac) : C.txt2}>
-                  Liquidations
-                </T>
-              </>,
-              () => setHeat(!heat),
-              heat,
+              <T w="b" size={13} c={ind.length ? C.ac2 : C.txt2} style={{ fontStyle: 'italic' }}>
+                fx{ind.length ? ' ' + ind.length : ''}
+              </T>,
+              () => setCm(cm === 'fx' ? null : 'fx'),
+              cm === 'fx' || ind.length > 0,
             )}
-            <View style={{ flex: 1 }} />
-            {tb(<Ic n="refresh" size={17} c={C.txt2} />, refresh)}
-          </Row>
-          {tfOpen && (
+            {tb(
+              <T w="s" size={12.5}>
+                <T w="s" size={12.5} c={pm === 'price' ? C.ink : C.dim}>
+                  Price
+                </T>
+                <T size={12.5} c={C.dim}>
+                  {' / '}
+                </T>
+                <T w="s" size={12.5} c={pm === 'mcap' ? C.ink : C.dim}>
+                  MC
+                </T>
+              </T>,
+              () => setPm(pm === 'price' ? 'mcap' : 'price'),
+            )}
+            {tb(<Ic n="heat" size={17} c={heat !== 'off' ? C.ac2 : C.txt2} />, () => setCm(cm === 'heat' ? null : 'heat'), cm === 'heat' || heat !== 'off')}
+            {tb(<Ic n="full" size={17} c={C.txt2} />, () => setFull(true))}
+          </ScrollView>
+          {cm === 'tf' && (
             <Row gap={7} style={{ paddingHorizontal: 12, paddingBottom: 10, flexWrap: 'wrap' }}>
-              {(['auto', ...Object.keys(TF)] as (TFK | 'auto')[]).map((k) => (
+              {(['auto', ...Object.keys(TF), 'ALL'] as (TFK | 'auto' | 'ALL')[]).map((k) => (
                 <Chip
                   key={k}
                   on={tf === k}
                   onPress={() => {
                     setTf(k)
-                    setTfOpen(false)
+                    setCm(null)
                   }}
                 >
                   {k === 'auto' ? 'Auto' : k}
@@ -326,8 +366,53 @@ export default function Terminal() {
               ))}
             </Row>
           )}
+          {cm === 'fx' && (
+            <Row gap={7} style={{ paddingHorizontal: 12, paddingBottom: 10, flexWrap: 'wrap' }}>
+              {(
+                [
+                  ['ema9', 'EMA 9'],
+                  ['ema21', 'EMA 21'],
+                  ['bb', 'Bollinger 20'],
+                ] as [string, string][]
+              ).map(([k, t]) => (
+                <Chip key={k} on={ind.includes(k)} onPress={() => setInd(ind.includes(k) ? ind.filter((x) => x !== k) : [...ind, k])}>
+                  {t}
+                </Chip>
+              ))}
+            </Row>
+          )}
+          {cm === 'heat' && (
+            <Row gap={7} style={{ paddingHorizontal: 12, paddingBottom: 10, flexWrap: 'wrap' }}>
+              {(
+                [
+                  ['liq', 'Liquidations'],
+                  ['vol', 'Traded volume'],
+                  ['off', 'Off'],
+                ] as ['liq' | 'vol' | 'off', string][]
+              ).map(([k, t]) => (
+                <Chip
+                  key={k}
+                  on={heat === k}
+                  onPress={() => {
+                    setHeat(k)
+                    setCm(null)
+                  }}
+                >
+                  {k === 'liq' && !D?.liq ? t + ' (no perp market)' : t}
+                </Chip>
+              ))}
+            </Row>
+          )}
           <View style={{ paddingLeft: 6 }}>
-            <PriceChart data={cs.data || []} height={330} mode={mode} liq={heat ? D?.liq?.top : undefined} />
+            <PriceChart
+              data={cs.data || []}
+              height={330}
+              mode={mode}
+              liq={D?.liq?.top}
+              heat={heat}
+              ind={ind}
+              mc={pm === 'mcap'}
+            />
           </View>
           <Row
             style={{
@@ -344,7 +429,11 @@ export default function Terminal() {
                 ${A?.symbol || ''}
               </T>
             </Row>
-            {heat && !!D?.liq?.top?.length && (
+            {ind.includes('ema9') && <Leg c="#ffc23d" t="EMA 9" />}
+            {ind.includes('ema21') && <Leg c="#a78bfa" t="EMA 21" />}
+            {ind.includes('bb') && <Leg c="#38bdf8" t="Bollinger 20" />}
+            {heat === 'vol' && <Leg c="#9a6bff" t="Traded volume at each price" />}
+            {heat === 'liq' && !!D?.liq?.top?.length && (
               <Row gap={5}>
                 <View style={{ width: 7, height: 6, backgroundColor: C.gn }} />
                 <View style={{ width: 7, height: 6, backgroundColor: C.rd, marginLeft: -5 }} />
@@ -441,6 +530,37 @@ export default function Terminal() {
         ))}
       </View>
 
+      {/* the chart full screen */}
+      <Modal visible={full} animationType="fade" onRequestClose={() => setFull(false)} statusBarTranslucent>
+        <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: ins.top + 8, paddingBottom: ins.bottom + 8 }}>
+          <Row style={{ paddingHorizontal: 14, paddingBottom: 8, justifyContent: 'space-between' }}>
+            <Row gap={8}>
+              <Logo uri={A?.icon} size={28} fallback={A?.symbol} />
+              <T w="b" size={18}>
+                {A?.symbol}
+              </T>
+              <T w="b" size={18} c={upDn(ch24)}>
+                {px(A?.usdPrice)}
+              </T>
+              <Dim size={13}>{tf === 'auto' ? 'Auto ' + ctf : ctf}</Dim>
+            </Row>
+            <Pressable onPress={() => setFull(false)} hitSlop={10} accessibilityLabel="Close">
+              <Ic n="x" size={24} c={C.txt2} />
+            </Pressable>
+          </Row>
+          <View style={{ paddingLeft: 6 }}>
+            <PriceChart
+              data={cs.data || []}
+              height={Math.max(300, win.height - ins.top - ins.bottom - 70)}
+              mode={mode}
+              liq={D?.liq?.top}
+              heat={heat}
+              ind={ind}
+              mc={pm === 'mcap'}
+            />
+          </View>
+        </View>
+      </Modal>
       <TradeSheet open={buy} close={() => setBuy(false)} m={m} a={A} perp={perp} buyList={list.data} />
       <CoinSheet
         open={!!coins}

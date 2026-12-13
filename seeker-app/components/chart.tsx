@@ -7,7 +7,7 @@ import Svg, { Defs, G, Line, LinearGradient, Path, Rect, Stop, Text as SvgText }
 import { C, F } from '@/constants/theme'
 import { T } from '@/components/ui'
 import { Candle } from '@/utils/api'
-import { px } from '@/utils/fmt'
+import { px, usd } from '@/utils/fmt'
 
 const tm = (t: number) => {
   const d = new Date(t * 1000)
@@ -19,11 +19,17 @@ export const PriceChart = memo(function PriceChart({
   height = 300,
   mode = 'line',
   liq,
+  heat = 'liq',
+  ind = [],
+  mc = false,
 }: {
   data: Candle[]
   height?: number
   mode?: 'line' | 'candle'
   liq?: [number, number, string, number][]
+  heat?: 'liq' | 'vol' | 'off'
+  ind?: string[]
+  mc?: boolean
 }) {
   const [w, setW] = useState(0)
   const onL = (e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width)
@@ -46,7 +52,7 @@ export const PriceChart = memo(function PriceChart({
   }
   // widen to the liquidation levels within 5% of the price, as the Degen chart does
   const lastC = data[data.length - 1][4]
-  for (const l of liq || [])
+  for (const l of heat === 'liq' ? liq || [] : [])
     if (Math.abs(l[0] / lastC - 1) < 0.05) {
       lo = Math.min(lo, l[0])
       hi = Math.max(hi, l[0])
@@ -72,9 +78,47 @@ export const PriceChart = memo(function PriceChart({
   const line = data.map((c, i) => (i ? 'L' : 'M') + X(i).toFixed(1) + ' ' + y(c[4]).toFixed(1)).join(' ')
   const area = line + ` L${X(n - 1).toFixed(1)} ${H} L${X(0).toFixed(1)} ${H} Z`
   // liquidation levels: bars from the price scale's edge, longest = 34% of the plot
-  const lv = (liq || []).filter((l) => l[0] > lo && l[0] < hi)
+  const lv = heat === 'liq' ? (liq || []).filter((l) => l[0] > lo && l[0] < hi) : []
   const lmax = Math.max(...lv.map((l) => l[1]), 1)
   const ac = C.line
+  // indicators (as the chart's fx menu): EMA 9 / 21, Bollinger bands 20 / 2
+  const cl = data.map((c) => c[4])
+  const ema = (k: number) => {
+    const a = 2 / (k + 1),
+      o: number[] = []
+    cl.forEach((v, i) => o.push(i ? v * a + o[i - 1] * (1 - a) : v))
+    return o
+  }
+  const pathOf = (vs: (number | null)[]) =>
+    vs
+      .map((v, i) => (v == null ? '' : (i && vs[i - 1] != null ? 'L' : 'M') + X(i).toFixed(1) + ' ' + y(v).toFixed(1)))
+      .join(' ')
+  const lines: [string, string][] = []
+  if (ind.includes('ema9')) lines.push([pathOf(ema(9)), '#ffc23d'])
+  if (ind.includes('ema21')) lines.push([pathOf(ema(21)), '#a78bfa'])
+  if (ind.includes('bb')) {
+    const up: (number | null)[] = [],
+      dn: (number | null)[] = [],
+      md: (number | null)[] = []
+    cl.forEach((_, i) => {
+      if (i < 19) {
+        up.push(null)
+        dn.push(null)
+        md.push(null)
+        return
+      }
+      const w2 = cl.slice(i - 19, i + 1),
+        m = w2.reduce((t, x) => t + x, 0) / 20,
+        sd = Math.sqrt(w2.reduce((t, x) => t + (x - m) ** 2, 0) / 20)
+      up.push(m + 2 * sd)
+      dn.push(m - 2 * sd)
+      md.push(m)
+    })
+    lines.push([pathOf(up), '#38bdf8'], [pathOf(md), 'rgba(56,189,248,.5)'], [pathOf(dn), '#38bdf8'])
+  }
+  // traded volume as heat: each candle's volume spread over its high-low range
+  const dens = data.map((c) => c[5] / Math.max(1e-12, c[2] - c[3]))
+  const dmax = Math.max(...dens, 1e-12)
   return (
     <View onLayout={onL} style={{ height }}>
       {w > 0 && (
@@ -112,6 +156,18 @@ export const PriceChart = memo(function PriceChart({
               />
             )
           })}
+          {heat === 'vol' &&
+            data.map((c, i) => (
+              <Rect
+                key={'h' + i}
+                x={X(i) - cw / 2}
+                y={y(c[2])}
+                width={cw + 0.5}
+                height={Math.max(1, y(c[3]) - y(c[2]))}
+                fill="#9a6bff"
+                opacity={0.08 + 0.55 * Math.sqrt(dens[i] / dmax)}
+              />
+            ))}
           {mode === 'line' ? (
             <>
               <Path d={area} fill="url(#ar)" />
@@ -137,6 +193,9 @@ export const PriceChart = memo(function PriceChart({
               )
             })
           )}
+          {lines.map(([d, c], i) => (
+            <Path key={'i' + i} d={d} stroke={c} strokeWidth={1.4} fill="none" />
+          ))}
           {lv.map((l, i) => {
             const len = (l[1] / lmax) * PW * 0.34,
               col = l[0] > last ? C.rd : C.gn
@@ -151,12 +210,12 @@ export const PriceChart = memo(function PriceChart({
           <Rect x={PW} y={0} width={AX} height={H} fill={C.pn2} opacity={0.5} />
           {ticks.map((t, i) => (
             <SvgText key={'t' + i} x={PW + 6} y={y(t) + 4} fill={ac} fontSize={11} fontFamily={F.mono}>
-              {px(t)}
+              {mc ? usd(t) : px(t)}
             </SvgText>
           ))}
           <Rect x={PW + 2} y={y(last) - 10} width={AX - 4} height={20} rx={4} fill={ac} />
           <SvgText x={PW + 7} y={y(last) + 4} fill={C.onAc} fontSize={11} fontFamily={F.monoM}>
-            {px(last).replace('$', '')}
+            {(mc ? usd(last) : px(last)).replace('$', '')}
           </SvgText>
           {[0.25, 0.75].map((f) => {
             const i = Math.min(n - 1, Math.floor(n * f))

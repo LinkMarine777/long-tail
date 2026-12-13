@@ -62,6 +62,8 @@ export function Ic({ n, size = 20, c = '#fff', w = 2 }: P) {
       </G>
     ),
     out: <Path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" {...s} />,
+    full: <Path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" {...s} />,
+    star2: <Path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z" {...s} fill={c} />,
     refresh: <Path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v4h-4" {...s} />,
   }
   return (
