@@ -59,7 +59,7 @@ export function Splash({ onDone }: { onDone: () => void }) {
       y: pts.map((q) => q[1] - GH / 2),
       ri,
       ro,
-      ms: Math.min(3400, Math.max(2200, L / 1.15)),
+      ms: Math.min(1100, Math.max(800, L / 3)),
     }
   }, [W, H, ins.top, ins.bottom])
 
@@ -74,11 +74,11 @@ export function Splash({ onDone }: { onDone: () => void }) {
             Animated.spring(pop, { toValue: 1, friction: 4, useNativeDriver: true }),
           ]),
         ]),
-        Animated.delay(380),
-        Animated.timing(fade, { toValue: 0, duration: 320, useNativeDriver: true }),
+        Animated.delay(150),
+        Animated.timing(fade, { toValue: 0, duration: 220, useNativeDriver: true }),
       ]).start(() => live && onDone())
     const legs = Animated.loop(
-      Animated.timing(step, { toValue: 1, duration: 150, easing: Easing.linear, useNativeDriver: true }),
+      Animated.timing(step, { toValue: 1, duration: 90, easing: Easing.linear, useNativeDriver: true }),
     )
     AccessibilityInfo.isReduceMotionEnabled().then((still) => {
       if (!live) return
