@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import { FlatList, Pressable, TextInput, View } from 'react-native'
 import { C, F } from '@/constants/theme'
 import { Ic } from '@/components/icons'
+import { Rise } from '@/components/motion'
 import { Activity, CgCredit, Chips, Dim, Logo, Row, Seg, Sheet, T, upDn } from '@/components/ui'
 import { useWatch } from '@/features/watch'
 import { Asset, assetsOf, findCoins, launches, majors, trending, vol24 } from '@/utils/api'
@@ -54,15 +55,17 @@ export const SORTS: [SortK, string][] = [
 export const sortList = (l: Asset[], k: SortK) =>
   k === 'pop'
     ? l
-    : l.slice().sort((a, b) =>
-        k === 'vol'
-          ? vol24(b) - vol24(a)
-          : k === 'mc'
-            ? (b.mcap || 0) - (a.mcap || 0)
-            : k === 'hold'
-              ? (b.holderCount || 0) - (a.holderCount || 0)
-              : (b.stats24h?.priceChange || 0) - (a.stats24h?.priceChange || 0),
-      )
+    : l
+        .slice()
+        .sort((a, b) =>
+          k === 'vol'
+            ? vol24(b) - vol24(a)
+            : k === 'mc'
+              ? (b.mcap || 0) - (a.mcap || 0)
+              : k === 'hold'
+                ? (b.holderCount || 0) - (a.holderCount || 0)
+                : (b.stats24h?.priceChange || 0) - (a.stats24h?.priceChange || 0),
+        )
 
 export function CoinRow({ a, onPress }: { a: Asset; onPress: () => void }) {
   const ch = a.stats24h?.priceChange
@@ -197,7 +200,11 @@ export function CoinSheet({
         <FlatList
           data={found.data || []}
           keyExtractor={(a) => a.id}
-          renderItem={({ item }) => <CoinRow a={item} onPress={() => go(item.id)} />}
+          renderItem={({ item, index }) => (
+            <Rise i={index}>
+              <CoinRow a={item} onPress={() => go(item.id)} />
+            </Rise>
+          )}
           ListEmptyComponent={found.isLoading ? <Activity /> : <Dim style={{ padding: 16 }}>No coin found.</Dim>}
           keyboardShouldPersistTaps="handled"
         />
@@ -246,14 +253,23 @@ export function CoinSheet({
         />
       ) : (
         <FlatList
-          data={sortList((list.data || []).filter((a) => a && a.id), so)}
+          data={sortList(
+            (list.data || []).filter((a) => a && a.id),
+            so,
+          )}
           keyExtractor={(a) => a.id}
-          renderItem={({ item }) => <CoinRow a={item} onPress={() => go(item.id)} />}
+          renderItem={({ item, index }) => (
+            <Rise i={index}>
+              <CoinRow a={item} onPress={() => go(item.id)} />
+            </Rise>
+          )}
           ListEmptyComponent={
             list.isLoading ? (
               <Activity />
             ) : (
-              <Dim style={{ padding: 16 }}>{k === 'watch' ? 'No coins yet. Tap the star next to a coin’s name to add it.' : 'Nothing here.'}</Dim>
+              <Dim style={{ padding: 16 }}>
+                {k === 'watch' ? 'No coins yet. Tap the star next to a coin’s name to add it.' : 'Nothing here.'}
+              </Dim>
             )
           }
           ListFooterComponent={

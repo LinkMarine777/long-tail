@@ -385,3 +385,6 @@ export const simGrid = (b: { m: string; lo: number; hi: number; n: number; sol: 
   req<{ me: Paper }>('/sim/grid', { method: 'POST', auth: true, body: b })
 export const assetsOf = (ms: string[]) =>
   ms.length ? jj<Asset[]>(JD + '/v1/assets/search?query=' + ms.slice(0, 50).join(',')).then((r) => r || []) : Promise.resolve([] as Asset[])
+export const liqmap = (m: string) => req<any>('/coin/' + m + '/liqmap')
+export const jupPerps = () => req<any>('/data/terminal/jupperps.json')
+export const chartMarks = (m: string) => req<any>('/chart/marks?m=' + m + '&since=' + Math.floor(Date.now() / 1000 - 7 * 86400))

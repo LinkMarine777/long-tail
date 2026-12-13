@@ -6,10 +6,21 @@ import { useQuery } from '@tanstack/react-query'
 import * as Clipboard from 'expo-clipboard'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useEffect, useRef, useState } from 'react'
-import { Animated, BackHandler, Linking, Modal, Pressable, RefreshControl, ScrollView, useWindowDimensions, View } from 'react-native'
+import {
+  Animated,
+  BackHandler,
+  Linking,
+  Modal,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  useWindowDimensions,
+  View,
+} from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { C } from '@/constants/theme'
-import { PriceChart } from '@/components/chart'
+import { LEVC, PriceChart } from '@/components/chart'
+import { IND } from '@/components/ind'
 import { CoinSheet, ListK, useList } from '@/components/coins'
 import { ChatTab } from '@/components/chat'
 import { ClobrTab } from '@/components/clobr'
@@ -18,6 +29,7 @@ import { useLive } from '@/components/live'
 import { OverviewTab } from '@/components/overview'
 import { TradesTab } from '@/components/tape'
 import { Header, Ticker } from '@/components/header'
+import { Rise } from '@/components/motion'
 import { Ic, LT_TOOLS, LTK, LTLogo } from '@/components/icons'
 import { LTNav, LTView } from '@/components/ltview'
 import { MenuSheet } from '@/components/menu'
@@ -25,7 +37,7 @@ import { SOLM, TradeSheet } from '@/components/trade'
 import { Chip, Dim, Logo, Row, Seg, T, upDn } from '@/components/ui'
 import { UpdateBar } from '@/components/update'
 import { toggleWatch, useWatch } from '@/features/watch'
-import { asset, candles, derivs, TF, vol24 } from '@/utils/api'
+import { chartMarks, depth as depthQ, jupPerps, liqmap, asset, candles, derivs, TF, vol24 } from '@/utils/api'
 import { pct, px, short, usd } from '@/utils/fmt'
 
 type Dock = 'pos' | 'tape' | 'ov' | 'clobr' | 'chat'
@@ -35,6 +47,15 @@ const AUTO = (createdAt?: string): TFK => {
   return age < 2 ? '1m' : age < 12 ? '5m' : age < 72 ? '15m' : '15m'
 }
 
+const T7I: [string, string][] = [
+  ['big', 'Big trades'],
+  ['pay', 'Holder payouts'],
+  ['real', 'REAL calls'],
+  ['sig', 'T7 signals'],
+  ['box', 'Consolidation box'],
+  ['fan', 'Auto pitchfan'],
+  ['dd', 'Under 48 h high'],
+]
 const Leg = ({ c, t }: { c: string; t: string }) => (
   <Row gap={5}>
     <View style={{ width: 14, height: 2, backgroundColor: c }} />
@@ -56,7 +77,9 @@ export default function Terminal() {
   const [ind, setInd] = useState<string[]>([])
   const [full, setFull] = useState(false)
   const [mode, setMode] = useState<'line' | 'candle'>('line')
-  const [heat, setHeat] = useState<'liq' | 'vol' | 'off'>('liq')
+  const [heat, setHeat] = useState<'liq' | 'vol' | 'lev' | 'off'>('liq')
+  const [dep, setDep] = useState(true)
+  const [t7, setT7] = useState<string[]>(['big', 'real', 'pay'])
   const [dock, setDock] = useState<Dock>('pos')
   const [buy, setBuy] = useState(false)
   const [coins, setCoins] = useState<null | 'list' | 'find'>(null)
@@ -123,6 +146,17 @@ export default function Terminal() {
   const dv = useQuery({ queryKey: ['derivs', m], queryFn: () => derivs(m), refetchInterval: 60000 })
   const D = dv.data && (!dv.data.m || dv.data.m === m) ? dv.data : null
   const L = useLive(m, D)
+  const lmq = useQuery({ queryKey: ['liqmap', m], queryFn: () => liqmap(m), staleTime: 600000, enabled: !!D?.oi })
+  const LM = lmq.data?.cols?.length && lmq.data.m === m ? lmq.data : null
+  const dq = useQuery({ queryKey: ['depth', m], queryFn: () => depthQ(m), staleTime: 600000 })
+  const jpq = useQuery({ queryKey: ['jupperps'], queryFn: jupPerps, staleTime: 300000, enabled: !!LM })
+  const DJP = LM && jpq.data?.m?.[lmq.data.perp]?.p ? jpq.data.m[lmq.data.perp].p : null
+  const mk = useQuery({
+    queryKey: ['marks', m],
+    queryFn: () => chartMarks(m),
+    staleTime: 120000,
+    refetchInterval: 300000,
+  })
   const perp = !!D?.oi || m === SOLM
   const ch24 = A?.stats24h?.priceChange
   const chips: [string, number | undefined][] = [
@@ -196,7 +230,9 @@ export default function Terminal() {
             }}
           >
             <ScrollView ref={toolSv} contentContainerStyle={{ paddingBottom: 110 + ins.bottom }}>
-              <LTView k={view} />
+              <Rise key={view}>
+                <LTView k={view} />
+              </Rise>
             </ScrollView>
           </LTNav.Provider>
         </Animated.View>
@@ -305,7 +341,11 @@ export default function Terminal() {
 
         {/* the chart */}
         <View style={{ borderTopWidth: 1, borderTopColor: C.ln, backgroundColor: C.pn }}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingHorizontal: 12, paddingVertical: 10 }}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ gap: 6, paddingHorizontal: 12, paddingVertical: 10 }}
+          >
             {tb(
               <>
                 <T w="m" size={13}>
@@ -328,7 +368,7 @@ export default function Terminal() {
             )}
             {tb(
               <T w="b" size={13} c={ind.length ? C.ac2 : C.txt2} style={{ fontStyle: 'italic' }}>
-                fx{ind.length ? ' ' + ind.length : ''}
+                fx{ind.length + t7.length ? ' ' + (ind.length + t7.length) : ''}
               </T>,
               () => setCm(cm === 'fx' ? null : 'fx'),
               cm === 'fx' || ind.length > 0,
@@ -347,7 +387,18 @@ export default function Terminal() {
               </T>,
               () => setPm(pm === 'price' ? 'mcap' : 'price'),
             )}
-            {tb(<Ic n="heat" size={17} c={heat !== 'off' ? C.ac2 : C.txt2} />, () => setCm(cm === 'heat' ? null : 'heat'), cm === 'heat' || heat !== 'off')}
+            {tb(
+              <Ic n="heat" size={17} c={heat !== 'off' ? C.ac2 : C.txt2} />,
+              () => setCm(cm === 'heat' ? null : 'heat'),
+              cm === 'heat' || heat !== 'off',
+            )}
+            {tb(
+              <T w="b" size={12.5} c={dep ? C.ac2 : C.txt2}>
+                DEPTH
+              </T>,
+              () => setDep(!dep),
+              dep,
+            )}
             {tb(<Ic n="full" size={17} c={C.txt2} />, () => setFull(true))}
           </ScrollView>
           {cm === 'tf' && (
@@ -368,14 +419,39 @@ export default function Terminal() {
           )}
           {cm === 'fx' && (
             <Row gap={7} style={{ paddingHorizontal: 12, paddingBottom: 10, flexWrap: 'wrap' }}>
-              {(
-                [
-                  ['ema9', 'EMA 9'],
-                  ['ema21', 'EMA 21'],
-                  ['bb', 'Bollinger 20'],
-                ] as [string, string][]
-              ).map(([k, t]) => (
-                <Chip key={k} on={ind.includes(k)} onPress={() => setInd(ind.includes(k) ? ind.filter((x) => x !== k) : [...ind, k])}>
+              <Dim size={11} style={{ width: '100%' }}>
+                T7 INDICATORS
+              </Dim>
+              {T7I.map(([k, t]) => (
+                <Chip
+                  key={k}
+                  on={t7.includes(k)}
+                  onPress={() => setT7(t7.includes(k) ? t7.filter((x) => x !== k) : [...t7, k])}
+                >
+                  {t}
+                </Chip>
+              ))}
+              <Dim size={11} style={{ width: '100%', marginTop: 4 }}>
+                ON THE PRICE
+              </Dim>
+              {IND.filter((x) => !x.pane).map(({ k, t }) => (
+                <Chip
+                  key={k}
+                  on={ind.includes(k)}
+                  onPress={() => setInd(ind.includes(k) ? ind.filter((x) => x !== k) : [...ind, k])}
+                >
+                  {t}
+                </Chip>
+              ))}
+              <Dim size={11} style={{ width: '100%', marginTop: 4 }}>
+                UNDER THE CHART
+              </Dim>
+              {IND.filter((x) => x.pane).map(({ k, t }) => (
+                <Chip
+                  key={k}
+                  on={ind.includes(k)}
+                  onPress={() => setInd(ind.includes(k) ? ind.filter((x) => x !== k) : [...ind, k])}
+                >
                   {t}
                 </Chip>
               ))}
@@ -387,8 +463,9 @@ export default function Terminal() {
                 [
                   ['liq', 'Liquidations'],
                   ['vol', 'Traded volume'],
+                  ['lev', 'Levels by leverage'],
                   ['off', 'Off'],
-                ] as ['liq' | 'vol' | 'off', string][]
+                ] as ['liq' | 'vol' | 'lev' | 'off', string][]
               ).map(([k, t]) => (
                 <Chip
                   key={k}
@@ -398,7 +475,7 @@ export default function Terminal() {
                     setCm(null)
                   }}
                 >
-                  {k === 'liq' && !D?.liq ? t + ' (no perp market)' : t}
+                  {(k === 'liq' || k === 'lev') && !LM ? t + (D?.oi ? ' (history filling)' : ' (no perp market)') : t}
                 </Chip>
               ))}
             </Row>
@@ -408,10 +485,16 @@ export default function Terminal() {
               data={cs.data || []}
               height={330}
               mode={mode}
-              liq={D?.liq?.top}
               heat={heat}
               ind={ind}
               mc={pm === 'mcap'}
+              k={pm === 'mcap' && A?.usdPrice ? (A.mcap || 0) / A.usdPrice : 1}
+              lm={LM}
+              depth={dq.data?.levels || null}
+              djp={DJP}
+              depthOn={dep}
+              marks={mk.data}
+              t7={t7}
             />
           </View>
           <Row
@@ -433,12 +516,29 @@ export default function Terminal() {
             {ind.includes('ema21') && <Leg c="#a78bfa" t="EMA 21" />}
             {ind.includes('bb') && <Leg c="#38bdf8" t="Bollinger 20" />}
             {heat === 'vol' && <Leg c="#9a6bff" t="Traded volume at each price" />}
-            {heat === 'liq' && !!D?.liq?.top?.length && (
+            {heat === 'lev' && LM?.lev && (
+              <Row gap={8}>
+                {LM.lev.map((x: number, i: number) => (
+                  <T key={x} w="s" size={12} c={'rgb(' + LEVC[i] + ')'}>
+                    {x}x
+                  </T>
+                ))}
+                <T size={12} c={C.dim}>
+                  liquidation levels · estimate
+                </T>
+              </Row>
+            )}
+            {heat === 'liq' && !!LM && (
+              <Leg c="rgb(47,200,215)" t={'Liquidations · estimate' + (DJP ? ' + Jupiter positions' : '')} />
+            )}
+            {dep && (!!dq.data?.levels?.length || !!LM) && (
               <Row gap={5}>
                 <View style={{ width: 7, height: 6, backgroundColor: C.gn }} />
                 <View style={{ width: 7, height: 6, backgroundColor: C.rd, marginLeft: -5 }} />
                 <T size={12} c={C.dim}>
-                  Leverage that would be liquidated here (estimate)
+                  {dq.data?.levels?.length
+                    ? 'CLOBr depth + leverage that would be liquidated there'
+                    : 'Leverage that would be liquidated here (estimate)'}
                 </T>
               </Row>
             )}
@@ -453,16 +553,18 @@ export default function Terminal() {
               ['tape', 'Trades'],
               ['ov', 'Overview'],
               ['clobr', 'CLOBr'],
-              ['chat', 'Chat'],
+              ['chat', (c: string) => <Ic n="chat" size={18} c={c} />, 0.55],
             ]}
             on={dock}
             set={setDock}
           />
-          {dock === 'pos' && <Positions openCoin={pick} />}
-          {dock === 'tape' && <TradesTab L={L} d={D} a={A} sym={A?.symbol || 'COIN'} />}
-          {dock === 'ov' && <OverviewTab key={m} m={m} a={A} d={D} />}
-          {dock === 'clobr' && <ClobrTab key={m} m={m} sym={A?.symbol || ''} price={A?.usdPrice} />}
-          {dock === 'chat' && <ChatTab key={m} m={m} sym={A?.symbol || ''} />}
+          <Rise key={dock}>
+            {dock === 'pos' && <Positions openCoin={pick} />}
+            {dock === 'tape' && <TradesTab L={L} d={D} a={A} sym={A?.symbol || 'COIN'} />}
+            {dock === 'ov' && <OverviewTab key={m} m={m} a={A} d={D} />}
+            {dock === 'clobr' && <ClobrTab key={m} m={m} sym={A?.symbol || ''} price={A?.usdPrice} />}
+            {dock === 'chat' && <ChatTab key={m} m={m} sym={A?.symbol || ''} />}
+          </Rise>
           <Dim size={11.5} style={{ textAlign: 'center' }}>
             Degen Emulator · paper trading only, nothing is sent on chain · not advice
           </Dim>
@@ -553,10 +655,16 @@ export default function Terminal() {
               data={cs.data || []}
               height={Math.max(300, win.height - ins.top - ins.bottom - 70)}
               mode={mode}
-              liq={D?.liq?.top}
               heat={heat}
               ind={ind}
               mc={pm === 'mcap'}
+              k={pm === 'mcap' && A?.usdPrice ? (A.mcap || 0) / A.usdPrice : 1}
+              lm={LM}
+              depth={dq.data?.levels || null}
+              djp={DJP}
+              depthOn={dep}
+              marks={mk.data}
+              t7={t7}
             />
           </View>
         </View>

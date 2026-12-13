@@ -18,6 +18,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { AppConfig } from '@/constants/app-config'
 import { C, F } from '@/constants/theme'
 import { Ic } from '@/components/icons'
+import { Light } from '@/components/motion'
 
 type W = 'r' | 'm' | 's' | 'b'
 export function T({
@@ -69,7 +70,7 @@ export function Seg<K extends string>({
   caps = true,
   small,
 }: {
-  items: [K, string][]
+  items: ([K, string] | [K, string | ((c: string) => ReactNode), number])[]
   on: K
   set: (k: K) => void
   caps?: boolean
@@ -87,12 +88,13 @@ export function Seg<K extends string>({
         gap: 2,
       }}
     >
-      {items.map(([k, n]) => (
+      {items.map(([k, n, fl]) => (
         <Pressable
           key={k}
           onPress={() => set(k)}
+          accessibilityLabel={typeof n === 'string' ? undefined : k}
           style={{
-            flex: 1,
+            flex: fl ?? 1,
             height: small ? 30 : 38,
             borderRadius: 10,
             alignItems: 'center',
@@ -100,15 +102,19 @@ export function Seg<K extends string>({
             backgroundColor: on === k ? C.ac : 'transparent',
           }}
         >
-          <T
-            w="b"
-            size={small ? 11.5 : 12.5}
-            c={on === k ? C.onAc : C.dim}
-            numberOfLines={1}
-            style={caps ? { letterSpacing: 0.6, textTransform: 'uppercase' } : undefined}
-          >
-            {n}
-          </T>
+          {typeof n === 'string' ? (
+            <T
+              w="b"
+              size={small ? 11.5 : 12.5}
+              c={on === k ? C.onAc : C.dim}
+              numberOfLines={1}
+              style={caps ? { letterSpacing: 0.6, textTransform: 'uppercase' } : undefined}
+            >
+              {n}
+            </T>
+          ) : (
+            n(on === k ? C.onAc : C.dim)
+          )}
         </Pressable>
       ))}
     </View>
@@ -388,7 +394,7 @@ export function Sheet({
 
 export const upDn = (v?: number | null) => (v == null ? C.dim : v >= 0 ? C.gn : C.rd)
 export function Activity() {
-  return <ActivityIndicator color={C.dim} style={{ marginVertical: 18 }} />
+  return <Light style={{ marginVertical: 22, marginHorizontal: 30 }} />
 }
 
 // a slider (the Degen terminal's leverage / grid-levels range input): drag or tap the track

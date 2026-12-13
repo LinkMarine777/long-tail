@@ -4,6 +4,7 @@ import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 import { TextInput, View } from 'react-native'
 import { C, F } from '@/constants/theme'
+import { Halo, Rise } from '@/components/motion'
 import { BrainMark } from '@/components/icons'
 import { Btn, Dim, Err, Logo, Panel, Row, T } from '@/components/ui'
 import { useSession } from '@/features/session'
@@ -104,62 +105,68 @@ export function AskBrain({ q0 }: { q0?: string }) {
     if (x) go.mutate(x)
   }
   return (
-    <Panel>
-      <Row>
-        <View
-          style={{
-            width: 34,
-            height: 34,
-            borderRadius: 17,
-            backgroundColor: C.ac,
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <BrainMark size={19} c={C.onAc} />
-        </View>
-        <View style={{ flex: 1 }}>
-          <T w="b" size={13} style={{ letterSpacing: 0.5 }}>
-            ASK THE BRAIN
-          </T>
-          <Dim size={12}>It reads the coin and tells you what’s going on</Dim>
-        </View>
-      </Row>
-      {!q0 && (
-        <TextInput
-          value={q}
-          onChangeText={setQ}
-          placeholder="$TICKER, name or address"
-          placeholderTextColor={C.dim}
-          autoCapitalize="none"
-          autoCorrect={false}
-          onSubmitEditing={run}
-          style={{
-            color: C.ink,
-            fontFamily: F.r,
-            fontSize: 16,
-            backgroundColor: C.inp,
-            borderColor: C.ln2,
-            borderWidth: 1,
-            borderRadius: 12,
-            paddingHorizontal: 12,
-            height: 46,
-          }}
-        />
-      )}
-      {!go.data && (
-        <Btn
-          title={
-            !session ? 'Sign in free to ask' : go.isPending ? 'Reading the coin…' : q0 ? 'Ask about this coin' : 'Ask'
-          }
-          busy={go.isPending}
-          onPress={run}
-        />
-      )}
-      <Err e={go.error} />
-      {go.data && <BrainAnswer a={go.data} />}
-      {go.data && !q0 && <Btn title="Ask about another coin" kind="sec" size="s" onPress={() => go.reset()} />}
-      <Dim size={11.5}>Its read is about the coin’s trades, holders, launch and chart. Not advice.</Dim>
-    </Panel>
+    <Halo on={go.isPending}>
+      <Panel>
+        <Row>
+          <View
+            style={{
+              width: 34,
+              height: 34,
+              borderRadius: 17,
+              backgroundColor: C.ac,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <BrainMark size={19} c={C.onAc} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <T w="b" size={13} style={{ letterSpacing: 0.5 }}>
+              ASK THE BRAIN
+            </T>
+            <Dim size={12}>It reads the coin and tells you what’s going on</Dim>
+          </View>
+        </Row>
+        {!q0 && (
+          <TextInput
+            value={q}
+            onChangeText={setQ}
+            placeholder="$TICKER, name or address"
+            placeholderTextColor={C.dim}
+            autoCapitalize="none"
+            autoCorrect={false}
+            onSubmitEditing={run}
+            style={{
+              color: C.ink,
+              fontFamily: F.r,
+              fontSize: 16,
+              backgroundColor: C.inp,
+              borderColor: C.ln2,
+              borderWidth: 1,
+              borderRadius: 12,
+              paddingHorizontal: 12,
+              height: 46,
+            }}
+          />
+        )}
+        {!go.data && (
+          <Btn
+            title={
+              !session ? 'Sign in free to ask' : go.isPending ? 'Reading the coin…' : q0 ? 'Ask about this coin' : 'Ask'
+            }
+            busy={go.isPending}
+            onPress={run}
+          />
+        )}
+        <Err e={go.error} />
+        {go.data && (
+          <Rise>
+            <BrainAnswer a={go.data} />
+          </Rise>
+        )}
+        {go.data && !q0 && <Btn title="Ask about another coin" kind="sec" size="s" onPress={() => go.reset()} />}
+        <Dim size={11.5}>Its read is about the coin’s trades, holders, launch and chart. Not advice.</Dim>
+      </Panel>
+    </Halo>
   )
 }
