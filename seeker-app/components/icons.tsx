@@ -75,21 +75,25 @@ export function Ic({ n, size = 20, c = '#fff', w = 2 }: P) {
 }
 
 // the brain's mark: two hemispheres of linked nodes (askpanel.js)
-// The brain: a head in profile with a spark of signal nodes inside, drawn like the four Long Tail icons (24 grid).
-// mono = one colour (on a filled button); else blue outline, lime nodes, the amber one lit.
+// The brain mark (its original shape), coloured like the four Long Tail icons: blue outline, lime network, the centre node amber.
+// mono = one colour (on a filled button).
 export function BrainMark({ size = 22, c, mono }: { size?: number; c?: string; mono?: boolean }) {
   const o = mono ? c || '#fff' : '#5b86ff', g = mono ? c || '#fff' : '#8dc63f', y = mono ? c || '#fff' : '#ffd23f'
+  const hemi =
+    'M24 8C22 5.5 17.5 5.5 15.5 8 11.5 7.5 8.5 10.5 9 14 6 15.5 5 19.5 7 22 5 24.5 5.5 28.5 8.5 30 8.5 34 12 37 16 36 18 39 22 39.5 24 37.5'
   return (
-    <Svg width={size} height={size} viewBox="0 0 24 24">
-      <Path
-        d="M15.5 21v-3.3h2.2c1.1 0 1.9-.9 1.9-2v-2.2l1.5-.6c.4-.2.5-.6.3-1l-1.9-3C18.8 5.5 15.8 3 12 3 7.6 3 4 6.4 4 10.8c0 2.6 1.2 4.8 3.1 6.2V21"
-        fill="none" stroke={o} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"
-      />
-      <Path d="M7.6 11.2L11 7.6l3.8 2.6-3.6 3.6Z M11 7.6l.2 6.2" fill="none" stroke={g} strokeWidth={1.5} strokeLinejoin="round" />
-      <Circle cx={7.6} cy={11.2} r={1.45} fill={g} />
-      <Circle cx={11} cy={7.6} r={1.45} fill={g} />
-      <Circle cx={11.2} cy={13.8} r={1.45} fill={g} />
-      <Circle cx={14.8} cy={10.2} r={1.7} fill={y} />
+    <Svg width={size} height={size * 0.9} viewBox="4.5 4.8 39 35.2">
+      <G fill="none" stroke={o} strokeWidth={2.8} strokeLinecap="round" strokeLinejoin="round">
+        <Path d={hemi} />
+        <Path d={hemi} transform="matrix(-1 0 0 1 48 0)" />
+      </G>
+      <G stroke={g} strokeWidth={1.8} strokeLinecap="round" opacity={0.9}>
+        <Path d="M16 13L24 19M32 13L24 19M12 21L24 19M24 19L36 21M24 19L18 28M24 19L30 28M18 28L24 33M30 28L24 33" />
+      </G>
+      <Circle cx={24} cy={19} r={2.6} fill={y} />
+      <Circle cx={18} cy={28} r={2.2} fill={g} />
+      <Circle cx={30} cy={28} r={2.2} fill={g} />
+      <Circle cx={24} cy={33} r={2.2} fill={g} />
     </Svg>
   )
 }
