@@ -1,0 +1,157 @@
+// The Degen Emulator's top on a phone: ☰, the T7 mark (with its live dot), Search, the brain's blue button and the wallet,
+// then the coins sliding by (the list picked in the coin panel), each one opening in the terminal.
+import { useQuery } from '@tanstack/react-query'
+import { useEffect, useState } from 'react'
+import { Animated, Easing, Pressable, View } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { C } from '@/constants/theme'
+import { BrainMark, Ic, T7Mark } from '@/components/icons'
+import { Logo, Row, T, upDn } from '@/components/ui'
+import { useSession } from '@/features/session'
+import { Asset, trending } from '@/utils/api'
+import { pct, px } from '@/utils/fmt'
+
+export function Header({
+  onMenu,
+  onSearch,
+  onBrain,
+  onWallet,
+  onBack,
+}: {
+  onMenu?: () => void
+  onSearch: () => void
+  onBrain: () => void
+  onWallet: () => void
+  onBack?: () => void
+}) {
+  const ins = useSafeAreaInsets()
+  const { session } = useSession()
+  const round = (bg: string, ch: React.ReactNode, on: () => void, label: string) => (
+    <Pressable
+      onPress={on}
+      accessibilityLabel={label}
+      style={({ pressed }) => ({
+        width: 40,
+        height: 40,
+        borderRadius: 20,
+        backgroundColor: bg,
+        alignItems: 'center',
+        justifyContent: 'center',
+        transform: [{ scale: pressed ? 0.93 : 1 }],
+      })}
+    >
+      {ch}
+    </Pressable>
+  )
+  return (
+    <View style={{ paddingTop: ins.top, backgroundColor: C.bg, borderBottomWidth: 1, borderBottomColor: C.ln }}>
+      <Row gap={10} style={{ paddingHorizontal: 12, height: 58 }}>
+        {onBack ? (
+          <Pressable onPress={onBack} hitSlop={10} accessibilityLabel="Back">
+            <Ic n="back" size={24} c={C.txt2} />
+          </Pressable>
+        ) : (
+          <Pressable onPress={onMenu} hitSlop={10} accessibilityLabel="Menu">
+            <Ic n="menu" size={24} c={C.txt2} />
+          </Pressable>
+        )}
+        <View style={{ marginRight: 8 }}>
+          <T7Mark h={25} blue={C.dark ? '#3a64ee' : '#2a5ada'} />
+          <View
+            style={{
+              position: 'absolute',
+              right: -8,
+              top: -3,
+              width: 7,
+              height: 7,
+              borderRadius: 4,
+              backgroundColor: '#22c55e',
+            }}
+          />
+        </View>
+        <Pressable
+          onPress={onSearch}
+          style={{
+            flex: 1,
+            height: 40,
+            borderRadius: 12,
+            borderWidth: 1,
+            borderColor: C.ln2,
+            backgroundColor: C.inp,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 8,
+            paddingHorizontal: 12,
+          }}
+        >
+          <Ic n="search" size={17} c={C.dim} />
+          <T size={15} c={C.dim}>
+            Search
+          </T>
+        </Pressable>
+        {round(C.ac, <BrainMark size={22} />, onBrain, 'Ask the brain')}
+        {round(session ? C.ac : C.pn2, <Ic n="wallet" size={19} c={session ? '#fff' : C.ac2} />, onWallet, 'Wallet')}
+      </Row>
+    </View>
+  )
+}
+
+// the coins sliding by, at the site's ticker speed (30 px a second)
+export function Ticker({ list, onPick }: { list?: Asset[]; onPick: (m: string) => void }) {
+  const fallback = useQuery({ queryKey: ['trend', 'stonkfun'], queryFn: () => trending('stonkfun'), enabled: !list })
+  const items = (list || fallback.data || []).slice(0, 20)
+  const [w, setW] = useState(0)
+  const [x] = useState(() => new Animated.Value(0))
+  useEffect(() => {
+    if (!w) return
+    x.setValue(0)
+    const a = Animated.loop(
+      Animated.timing(x, { toValue: -w, duration: (w / 30) * 1000, easing: Easing.linear, useNativeDriver: true }),
+    )
+    a.start()
+    return () => a.stop()
+  }, [w, x])
+  if (!items.length) return <View style={{ height: 40, borderBottomWidth: 1, borderBottomColor: C.ln }} />
+  const row = (k: string) => (
+    <View style={{ flexDirection: 'row' }} onLayout={k === 'a' ? (e) => setW(e.nativeEvent.layout.width) : undefined}>
+      {items.map((a) => {
+        const ch = a.stats24h?.priceChange
+        return (
+          <Pressable
+            key={k + a.id}
+            onPress={() => onPick(a.id)}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 12 }}
+          >
+            <Logo uri={a.icon} size={20} />
+            <T w="b" size={13.5}>
+              ${a.symbol}
+            </T>
+            <T w="m" size={13.5} c={C.txt2}>
+              {px(a.usdPrice)}
+            </T>
+            <T w="s" size={13} c={upDn(ch)}>
+              {pct(ch)}
+            </T>
+          </Pressable>
+        )
+      })}
+    </View>
+  )
+  return (
+    <View
+      style={{
+        height: 40,
+        overflow: 'hidden',
+        justifyContent: 'center',
+        borderBottomWidth: 1,
+        borderBottomColor: C.ln,
+        backgroundColor: C.bg,
+      }}
+    >
+      <Animated.View style={{ flexDirection: 'row', transform: [{ translateX: x }] }}>
+        {row('a')}
+        {row('b')}
+      </Animated.View>
+    </View>
+  )
+}
