@@ -1,6 +1,6 @@
 // Our own icons, drawn here (no emoji, no icon font): the site's 24-px grid, 2-px lines, square-ish ends; plus the T7 mark,
 // the brain's mark and the four Long Tail logos (terminal/nav.js T7LT / T7SwapX, the same drawings).
-import Svg, { Circle, Defs, Ellipse, LinearGradient, Path, Rect, Stop } from 'react-native-svg'
+import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg'
 import { View } from 'react-native'
 
 type P = { n: string; size?: number; c?: string; w?: number }
