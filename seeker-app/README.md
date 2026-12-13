@@ -5,7 +5,7 @@
 A native Android app for the **Seeker Mobile** track of the CoinGecko x Superteam Long Tail hackathon, scaffolded with Solana Mobile's
 official CLI (`npx solana-mobile@latest create`, template `expo-web3js-minimal`) and built on from there.
 
-> Download the APK: **[terminal7-seeker.apk](https://github.com/LinkMarine777/long-tail/releases)** (Releases)
+> Download the APK: **[terminal7-seeker-1.0.0.apk](https://github.com/LinkMarine777/long-tail/raw/main/seeker-app/release/terminal7-seeker-1.0.0.apk)** (Android, signed with the debug key)
 
 <!-- screenshots: replace with phone captures -->
 | Launches | Coin | Paper wallet |
