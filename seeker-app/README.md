@@ -7,7 +7,7 @@ A native Android app for the **Seeker Mobile** track of the CoinGecko x Supertea
 official CLI (`npx solana-mobile@latest create`, template `expo-web3js-minimal`). It is the mobile version of Terminal 7's Degen Emulator
 (terminal7.xyz/degen, built during the hackathon) with the four Long Tail tools inside it. Every screen is native React Native: no web views.
 
-> Download the APK: **[terminal7-seeker-1.1.0.apk](https://github.com/LinkMarine777/long-tail/raw/main/seeker-app/release/terminal7-seeker-1.1.0.apk)** (Android, signed with the debug key).
+> Download the APK: **[terminal7-seeker-1.2.0.apk](https://github.com/LinkMarine777/long-tail/raw/main/seeker-app/release/terminal7-seeker-1.2.0.apk)** (Android, signed with the debug key).
 > Already installed? The app checks for a newer version when it opens and offers it (see *Updates* below).
 
 <!-- screenshots: replace with phone captures -->
@@ -17,21 +17,22 @@ official CLI (`npx solana-mobile@latest create`, template `expo-web3js-minimal`)
 
 ## What it does
 
-- **Markets:** trending coins per launchpad (StonkFun, pump.fun, letsbonk, LaunchLab, Bags), majors and stocks, and new launches from
-  Launch Scout, each with the share of launches like it still alive a week later. Search any coin.
-- **The coin terminal:** a candle chart (1m to 4h) with the price levels where leveraged traders get liquidated, price / market cap /
-  liquidity / holders / open interest / funding, live trades, and tabs:
-  - **Trade:** spot or leverage (2-50x, long or short), market or limit price, take profit / stop loss, the estimated liquidation price.
-  - **Brain:** a plain-words read of the coin (see below).
-  - **Leverage:** open interest, funding, what got liquidated in 24 h, who is at risk, by exchange.
-  - **Survive?:** out of launches that started like this one, how many were still alive after 1, 3, 7, 14 and 30 days.
-- **Portfolio:** a 100 SOL practice wallet with your open positions (close part or all, add size or margin, move take profit / stop loss,
-  cancel limit orders), closed trades and every fill graded against CoinGecko. Nothing is ever sent on chain and no funds move.
-- **Bots:** run the Long Tail Bot or one of Terminal 7's top 25 paper strategies (by results) on your paper wallet.
-- **Brain:** Top Signals (the coins most of Terminal 7's signal families agree on), the signals firing now, and Ask the brain about any coin.
-- **Long Tail:** the four hackathon tools: Launch Survival (each launchpad's 1-day and 7-day survival), Swap X-Ray (what any wallet's swaps
-  really cost against the market), Will It Survive? (any coin's odds), Launch Scout + the Long Tail Bot.
-- **Ranks:** the weekly paper trading competition (top 3 win free days of Terminal 7's Trader plan).
+The app is Terminal 7's Degen Emulator (terminal7.xyz/degen) laid out for a phone, in the same look, dark or light as the phone is set:
+
+- **The header:** Search any coin, the brain's button and your paper wallet; under it the coins sliding by.
+- **The coin:** price with its 5m / 1h / 6h / 24h moves, market cap, volume, liquidity, holders, open interest and funding. Tap the
+  ticker for the coin list: Trending and New launches per launchpad (StonkFun, pump.fun, letsbonk, LaunchLab, Bags; new launches come
+  from Launch Scout with their odds of lasting a week), and Majors & stocks.
+- **The chart:** a line or candles from 1m to 4h with volume, and the levels where leveraged traders would be liquidated drawn from the
+  right edge.
+- **Positions · Trades · Overview · Brain:** your open trades with their controls (close part or all, add size or margin, take profit /
+  stop loss, cancel limit orders, stop bots), history and every fill graded against CoinGecko; the coin's live trades; leverage
+  (open interest, funding, what got liquidated, who is at risk, by exchange) and Will it survive?; a plain-words read of the coin.
+- **BUY:** a 100 SOL paper wallet in the site's swap look: Market (a Sell box over a Buy box, the flip to sell, market or limit price,
+  take profit / stop loss), Leverage (long or short 2-50x with the liquidation price) and Bots (the Long Tail Bot or one of Terminal 7's
+  top 25 strategies). Fills are real Jupiter quotes; nothing is ever sent on chain and no funds move.
+- **The four Long Tail tools,** beside BUY at the bottom: Launch survival, Swap X-Ray, Will it survive?, Scout + Long Tail Bot.
+- **The menu:** the brain (Top signals, signals firing now, ask about any coin) and the weekly paper trading competition.
 
 **Built for the hackathon vs. used from Terminal 7:** the app, the Degen Emulator it mirrors and the four Long Tail tools were built during
 the hackathon. The brain's reads and the trading signals come from Terminal 7's existing data service, which the app calls like any API.
