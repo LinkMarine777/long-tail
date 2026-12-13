@@ -21,17 +21,18 @@ import {
   Row,
   Seg,
   Sheet,
+  Slider,
   T,
   upDn,
 } from '@/components/ui'
 import { useSession } from '@/features/session'
-import { asset, Asset, liqPrice, ltBot, paperMe, Pos2, simBot, simClose, simOrder, simTrade, strats } from '@/utils/api'
+import { asset, Asset, liqPrice, ltBot, paperMe, Pos2, simBot, simClose, simGrid, simLp, simOrder, simTrade, strats } from '@/utils/api'
 import { pct, px, sol, usd } from '@/utils/fmt'
 
 export const SOLM = 'So11111111111111111111111111111111111111112'
 const SOL_ICON =
   'https://raw.githubusercontent.com/solana-labs/token-list/main/assets/mainnet/So11111111111111111111111111111111111111112/logo.png'
-type Mode = 'mkt' | 'lev' | 'bot'
+type Mode = 'mkt' | 'lev' | 'rng' | 'bot'
 
 function Box({ label, right, children }: { label: string; right?: ReactNode; children: ReactNode }) {
   return (
@@ -164,6 +165,8 @@ export function TradeSheet({
     onSuccess: (r) => r && set(r),
   })
   const v = Number(amt) || 0
+  // the most leverage on a position this size (the bot's rule: 50x / 20x / 10x as it grows)
+  const maxLev = v * solUsd > 50000 ? 10 : v * solUsd > 10000 ? 20 : 50
   const getQty = price && solUsd ? (v * solUsd * 0.995) / price : null
   const liq = mode === 'lev' && price ? liqPrice(side, (limOn && n(lim)) || price, lev) : null
   const label = !session
@@ -224,6 +227,7 @@ export function TradeSheet({
             [
               ['mkt', 'Market'],
               ['lev', 'Leverage'],
+              ['rng', 'Range'],
               ['bot', 'Bots'],
             ] as [Mode, string][]
           ).map(([k, t]) => (
@@ -231,7 +235,7 @@ export function TradeSheet({
               key={k}
               onPress={() => setMode(k)}
               style={{
-                paddingHorizontal: 18,
+                paddingHorizontal: 14,
                 height: 38,
                 borderRadius: 999,
                 justifyContent: 'center',
@@ -247,6 +251,8 @@ export function TradeSheet({
 
         {mode === 'bot' ? (
           <Bots close={close} />
+        ) : mode === 'rng' ? (
+          <Range m={m} a={a} free={free} />
         ) : mode === 'lev' && !perp ? (
           <Panel>
             <H>No perp market</H>
@@ -385,11 +391,12 @@ export function TradeSheet({
                   </T>
                 }
               >
-                <Row gap={8} style={{ flexWrap: 'wrap' }}>
-                  {[2, 3, 5, 10, 20, 50].map((x) => (
-                    <Chip key={x} on={lev === x} onPress={() => setLev(x)}>
-                      {x}x
-                    </Chip>
+                <Slider min={1} max={maxLev} v={Math.min(lev, maxLev)} set={setLev} color={side > 0 ? C.gn : C.rd} />
+                <Row style={{ justifyContent: 'space-between' }}>
+                  {[1, Math.round(maxLev / 4), Math.round(maxLev / 2), maxLev].map((x) => (
+                    <Pressable key={x} onPress={() => setLev(x)} hitSlop={6}>
+                      <Dim size={12}>{x}x</Dim>
+                    </Pressable>
                   ))}
                 </Row>
                 <Dim size={13}>
@@ -587,5 +594,165 @@ function Bots({ close }: { close: () => void }) {
         Paper money only. Not advice.
       </Dim>
     </View>
+  )
+}
+
+// RANGE: a liquidity pool (pair it with SOL, earn a share of its trading fees; full range or +-50 / 25 / 10%) or grid orders
+// (buys at each level as the price falls through it, sells one level up as it rises back), as the Degen terminal's
+function Range({ m, a, free }: { m: string; a?: Asset | null; free?: number }) {
+  const { session, signIn } = useSession()
+  const qc = useQueryClient()
+  const [k, setK] = useState<'lp' | 'grid'>('lp')
+  const [R, setR] = useState(0.25)
+  const [amt, setAmt] = useState('5')
+  const p = a?.usdPrice || 0
+  const [lo, setLo] = useState(''),
+    [hi, setHi] = useState(''),
+    [n, setN] = useState(10)
+  const v = Number(amt) || 0
+  const L = Number(lo) || p * 0.85,
+    H2 = Number(hi) || p * 1.15
+  const liq = a?.liquidity || 0,
+    vol = (a?.stats24h?.buyVolume || 0) + (a?.stats24h?.sellVolume || 0)
+  const conc = R ? Math.min(20, 1 / (1 - Math.sqrt((1 - R) / (1 + R)))) : 1
+  const apr = liq ? ((vol * 0.0025 * 365) / liq) * conc * 100 : null
+  const st = H2 > L && L > 0 ? Math.pow(H2 / L, 1 / n) - 1 : null
+  const go = useMutation({
+    mutationFn: async () => {
+      if (!session) {
+        await signIn()
+        return null
+      }
+      if (!(v > 0)) throw new Error('Enter an amount of SOL')
+      if (k === 'lp') return simLp({ m, sol: v, range: R })
+      if (!(L > 0 && H2 > L)) throw new Error('Set a low under the high')
+      return simGrid({ m, lo: L, hi: H2, n, sol: v })
+    },
+    onSuccess: (r: any) => r && qc.setQueryData(['paper'], r.me),
+  })
+  const box = (child: ReactNode, label: string) => (
+    <Box label={label} right={<Dim size={13}>Free {sol(free ?? 100, 2)}</Dim>}>
+      {child}
+    </Box>
+  )
+  return (
+    <>
+      <Seg
+        items={[
+          ['lp', 'Liquidity pool'],
+          ['grid', 'Grid orders'],
+        ]}
+        on={k}
+        set={setK}
+        caps={false}
+        small
+      />
+      {k === 'lp' ? (
+        <>
+          <Dim size={13.5} style={{ lineHeight: 19 }}>
+            Pair it with SOL in a pool and earn a share of its trading fees. You lose against holding when the price runs away from where
+            you started.
+          </Dim>
+          <Dim size={12.5}>Price range</Dim>
+          <Row gap={8}>
+            {(
+              [
+                [0, 'Full'],
+                [0.5, '±50%'],
+                [0.25, '±25%'],
+                [0.1, '±10%'],
+              ] as [number, string][]
+            ).map(([x, t]) => (
+              <Chip key={t} on={R === x} onPress={() => setR(x)} style={{ flex: 1 }}>
+                {t}
+              </Chip>
+            ))}
+          </Row>
+        </>
+      ) : (
+        <>
+          <Dim size={13.5} style={{ lineHeight: 19 }}>
+            Buys at each level as the price falls through it and sells one level up as it rises back. Good in a range, poor in a trend.
+          </Dim>
+          <Row gap={8}>
+            <View style={{ flex: 1, gap: 4 }}>
+              <Dim size={12}>Low $</Dim>
+              <Small v={lo} set={setLo} ph={p ? String(+(p * 0.85).toPrecision(4)) : ''} />
+            </View>
+            <View style={{ flex: 1, gap: 4 }}>
+              <Dim size={12}>High $</Dim>
+              <Small v={hi} set={setHi} ph={p ? String(+(p * 1.15).toPrecision(4)) : ''} />
+            </View>
+          </Row>
+          <Row style={{ justifyContent: 'space-between' }}>
+            <Dim size={12.5}>Levels</Dim>
+            <T w="b" size={14}>
+              {n}
+            </T>
+          </Row>
+          <Slider min={2} max={40} v={n} set={setN} />
+        </>
+      )}
+      {box(
+        <>
+          <Row>
+            <TextInput value={amt} onChangeText={setAmt} keyboardType="decimal-pad" style={numIn()} />
+            <Pill icon={SOL_ICON} sym="SOL" />
+          </Row>
+          <Row gap={8} style={{ flexWrap: 'wrap' }}>
+            {['0.5', '1', '5'].map((x) => (
+              <Chip key={x} on={amt === x} onPress={() => setAmt(x)}>
+                {x}
+              </Chip>
+            ))}
+            {(
+              [
+                [0.25, '25%'],
+                [0.5, 'Half'],
+                [0.99, 'Max'],
+              ] as [number, string][]
+            ).map(([f, t]) => (
+              <Chip key={t} onPress={() => setAmt(String(Math.floor((free ?? 100) * f * 1000) / 1000))}>
+                {t}
+              </Chip>
+            ))}
+          </Row>
+        </>,
+        'Deposit',
+      )}
+      <View style={{ gap: 9, paddingHorizontal: 4 }}>
+        {k === 'lp' ? (
+          <>
+            <KV k="Pools now" v={usd(liq)} />
+            <KV k="24 h volume" v={usd(vol)} />
+            <KV k="Fee rate while in range" v={apr != null ? Math.round(apr).toLocaleString('en-US') + '% a year' : '—'} vc={C.gn} />
+          </>
+        ) : st != null ? (
+          <>
+            <KV k="Each level" v={pct(st * 100, 2) + ' apart'} />
+            <KV k="Profit a round trip" v={pct((st - 0.002) * 100, 2)} vc={C.gn} />
+            <KV k="SOL a level" v={(v / n).toFixed(3)} />
+          </>
+        ) : (
+          <KV k="Set a low under the high" v="" />
+        )}
+      </View>
+      <Btn
+        title={!session ? 'Sign in free for 100 paper SOL' : k === 'lp' ? 'Add liquidity' : 'Start the grid'}
+        busy={go.isPending}
+        onPress={() => go.mutate()}
+      />
+      <Err e={go.error} />
+      {go.isSuccess && go.data && (
+        <T w="s" c={C.gn} style={{ textAlign: 'center' }}>
+          Done. It’s under Positions.
+        </T>
+      )}
+      <Dim size={11.5}>
+        {k === 'lp'
+          ? 'Fees are estimated: your share of the coin’s pools times its 24 h volume times 0.25%, more while in a narrow range.'
+          : 'Fills on the paper wallet at each level as Jupiter’s price crosses it, 0.1% a fill.'}
+      </Dim>
+    </>
   )
 }

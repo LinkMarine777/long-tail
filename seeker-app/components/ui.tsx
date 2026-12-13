@@ -1,6 +1,6 @@
 // The Degen Emulator's look in React Native: Geist text, plain panels on the site's colours, the segmented tab track,
 // chips, the blue button, bottom sheets. Colours come from C at render time (light / dark follow the phone).
-import { ReactNode } from 'react'
+import { ReactNode, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   Image,
@@ -389,4 +389,48 @@ export function Sheet({
 export const upDn = (v?: number | null) => (v == null ? C.dim : v >= 0 ? C.gn : C.rd)
 export function Activity() {
   return <ActivityIndicator color={C.dim} style={{ marginVertical: 18 }} />
+}
+
+// a slider (the Degen terminal's leverage / grid-levels range input): drag or tap the track
+export function Slider({ min, max, v, set, color }: { min: number; max: number; v: number; set: (n: number) => void; color?: string }) {
+  const [w, setW] = useState(1)
+  const ref = useRef<any>(null)
+  const x0 = useRef(0)
+  const at = (px: number) => set(Math.max(min, Math.min(max, Math.round(min + ((px - x0.current) / w) * (max - min)))))
+  const f = (v - min) / Math.max(1, max - min)
+  return (
+    <View
+      ref={ref}
+      onLayout={(e) => setW(Math.max(1, e.nativeEvent.layout.width))}
+      onStartShouldSetResponder={() => true}
+      onMoveShouldSetResponder={() => true}
+      onResponderTerminationRequest={() => false}
+      onResponderGrant={(e) => {
+        const px = e.nativeEvent.pageX
+        ref.current?.measure((_x: number, _y: number, _w: number, _h: number, pageX: number) => {
+          x0.current = pageX
+          at(px)
+        })
+      }}
+      onResponderMove={(e) => at(e.nativeEvent.pageX)}
+      style={{ height: 34, justifyContent: 'center' }}
+    >
+      <View style={{ height: 6, borderRadius: 3, backgroundColor: C.pn3 }}>
+        <View style={{ width: (f * 100 + '%') as any, height: 6, borderRadius: 3, backgroundColor: color || C.ac }} />
+      </View>
+      <View
+        pointerEvents="none"
+        style={{
+          position: 'absolute',
+          left: Math.max(0, f * w - 11),
+          width: 22,
+          height: 22,
+          borderRadius: 11,
+          backgroundColor: C.ink,
+          borderWidth: 3,
+          borderColor: color || C.ac,
+        }}
+      />
+    </View>
+  )
 }

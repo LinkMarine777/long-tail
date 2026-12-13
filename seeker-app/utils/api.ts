@@ -359,3 +359,7 @@ export const realScore = (m: string) => req<any>('/coin/' + m + '/real')
 export const tokenInfo = (m: string) => req<any>('/token/' + m)
 export const coinNews = (m: string) => req<{ n: [number, string, string, string][] }>('/coin/' + m + '/news')
 export const coinLend = (m: string) => req<any>('/coin/' + m + '/lend')
+export const simLp = (b: { m: string; sol: number; range: number }) =>
+  req<{ me: Paper }>('/sim/lp', { method: 'POST', auth: true, body: b })
+export const simGrid = (b: { m: string; lo: number; hi: number; n: number; sol: number }) =>
+  req<{ me: Paper }>('/sim/grid', { method: 'POST', auth: true, body: b })
