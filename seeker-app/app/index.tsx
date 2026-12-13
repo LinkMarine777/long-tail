@@ -29,6 +29,7 @@ import { useLive } from '@/components/live'
 import { OverviewTab } from '@/components/overview'
 import { TradesTab } from '@/components/tape'
 import { Header, Ticker } from '@/components/header'
+import { WalletSheet } from '@/components/wallet'
 import { Rise } from '@/components/motion'
 import { Ic, LT_TOOLS, LTK, LTLogo } from '@/components/icons'
 import { LTNav, LTView } from '@/components/ltview'
@@ -124,6 +125,7 @@ export default function Terminal() {
       } catch {}
     })
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  const [wal, setWal] = useState(false)
   const pick = (x: string) => {
     if (view !== 'term') go('term')
     setM(x)
@@ -212,13 +214,18 @@ export default function Terminal() {
         onMenu={() => setMenu(true)}
         onSearch={() => setCoins('find')}
         onBrain={() => router.push('/brain' as any)}
-        onWallet={() => {
-          go('term')
-          setDock('pos')
-        }}
+        onWallet={() => setWal(true)}
         onHome={() => go('term')}
       />
       <Ticker list={list.data} onPick={pick} />
+      <WalletSheet
+        open={wal}
+        close={() => setWal(false)}
+        onPositions={() => {
+          go('term')
+          setDock('pos')
+        }}
+      />
       {view !== 'term' && (
         <Animated.View style={{ flex: 1, opacity: fade }}>
           <LTNav.Provider

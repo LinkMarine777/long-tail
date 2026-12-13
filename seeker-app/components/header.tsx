@@ -150,7 +150,8 @@ export function Ticker({ list, onPick }: { list?: Asset[]; onPick: (m: string) =
         backgroundColor: C.bg,
       }}
     >
-      <Animated.View style={{ flexDirection: 'row', transform: [{ translateX: x }] }}>
+      {/* the row is as wide as both copies: on Android a tap on a child outside its parent's box is ignored */}
+      <Animated.View style={{ flexDirection: 'row', position: 'absolute', left: 0, width: w ? w * 2 : undefined, transform: [{ translateX: x }] }}>
         {row('a')}
         {row('b')}
       </Animated.View>

@@ -5,7 +5,7 @@ import Constants from 'expo-constants'
 import * as FS from 'expo-file-system/legacy'
 import * as IL from 'expo-intent-launcher'
 import { useEffect, useState } from 'react'
-import { Linking, Pressable } from 'react-native'
+import { Linking, Platform, Pressable } from 'react-native'
 import { C } from '@/constants/theme'
 import { T } from '@/components/ui'
 
@@ -54,7 +54,7 @@ export function UpdateBar() {
       })
       .catch(() => {})
   }, [])
-  if (!u) return null
+  if (!u || Platform.OS === 'web') return null
   return (
     <Pressable
       onPress={go}
