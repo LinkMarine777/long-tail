@@ -78,7 +78,7 @@ export default function Terminal() {
   const [ind, setInd] = useState<string[]>([])
   const [full, setFull] = useState(false)
   const [mode, setMode] = useState<'line' | 'candle'>('line')
-  const [heat, setHeat] = useState<'liq' | 'vol' | 'lev' | 'off'>('liq')
+  const [heat, setHeat] = useState<'liq' | 'vol' | 'lev' | 'off'>('off')
   const [dep, setDep] = useState(true)
   const [t7, setT7] = useState<string[]>(['big', 'real', 'pay'])
   const [dock, setDock] = useState<Dock>('pos')
@@ -191,10 +191,10 @@ export default function Terminal() {
     <Pressable
       onPress={on}
       style={{
-        height: 36,
-        minWidth: 40,
-        paddingHorizontal: 10,
-        borderRadius: 10,
+        height: 30,
+        minWidth: 30,
+        paddingHorizontal: 7,
+        borderRadius: 8,
         borderWidth: 1,
         borderColor: act ? C.ac : C.ln2,
         backgroundColor: act ? C.on : C.pn2,
@@ -251,10 +251,10 @@ export default function Terminal() {
       >
         <UpdateBar />
         {/* the coin */}
-        <View style={{ padding: 16, paddingBottom: 12, gap: 12 }}>
+        <View style={{ paddingHorizontal: 12, paddingTop: 10, paddingBottom: 10, gap: 8 }}>
           <Row gap={12}>
             <Pressable onPress={() => setCoins('list')}>
-              <Logo uri={A?.icon} size={48} fallback={A?.symbol} />
+              <Logo uri={A?.icon} size={40} fallback={A?.symbol} />
             </Pressable>
             <View style={{ flex: 1, minWidth: 0 }}>
               <Pressable onPress={() => setCoins('list')}>
@@ -298,7 +298,7 @@ export default function Terminal() {
                 </Pressable>
               </Row>
             </View>
-            <T w="b" size={27} c={upDn(ch24)}>
+            <T w="b" size={23} c={upDn(ch24)}>
               {px(A?.usdPrice)}
             </T>
           </Row>
@@ -308,8 +308,8 @@ export default function Terminal() {
                 key={k}
                 style={{
                   flex: 1,
-                  height: 26,
-                  borderRadius: 8,
+                  height: 22,
+                  borderRadius: 6,
                   backgroundColor: C.pn2,
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -317,25 +317,25 @@ export default function Terminal() {
                   gap: 5,
                 }}
               >
-                <T w="m" size={12.5} c={C.dim}>
+                <T w="m" size={11.5} c={C.dim}>
                   {k}
                 </T>
-                <T w="s" size={12.5} c={upDn(v)}>
+                <T w="s" size={11.5} c={upDn(v)}>
                   {pct(v)}
                 </T>
               </View>
             ))}
           </Row>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 10 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 7 }}>
             {stats.map(([k, v, ch]) => (
-              <View key={k} style={{ width: '33.33%' }}>
-                <T size={12.5} c={C.dim}>
+              <View key={k} style={{ width: '25%' }}>
+                <T size={11} c={C.dim} numberOfLines={1}>
                   {k}
                 </T>
-                <T w="b" size={15.5}>
+                <T w="b" size={13.5} numberOfLines={1}>
                   {v}
                   {ch != null && (
-                    <T w="s" size={12} c={upDn(ch)}>
+                    <T w="s" size={10.5} c={upDn(ch)}>
                       {' '}
                       {pct(ch)}
                     </T>
@@ -348,66 +348,60 @@ export default function Terminal() {
 
         {/* the chart */}
         <View style={{ borderTopWidth: 1, borderTopColor: C.ln, backgroundColor: C.pn }}>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ gap: 6, paddingHorizontal: 12, paddingVertical: 10 }}
-          >
+          {/* one row, every button visible, like the site's chart on a phone */}
+          <View style={{ flexDirection: 'row', gap: 5, paddingHorizontal: 10, paddingVertical: 9, alignItems: 'center' }}>
             {tb(
               <>
-                <T w="m" size={13}>
+                <T w="m" size={12}>
                   {tf === 'auto' ? 'Auto ' + ctf : ctf}
                 </T>
-                <Ic n="chev" size={14} c={C.txt2} />
+                <Ic n="chev" size={12} c={C.txt2} />
               </>,
               () => setCm(cm === 'tf' ? null : 'tf'),
               cm === 'tf' || tf === 'auto',
             )}
             {tb(
-              <T w="b" size={13} c={tf === 'ALL' ? C.ac2 : C.txt2}>
+              <T w="b" size={12} c={tf === 'ALL' ? C.ac2 : C.txt2}>
                 ALL
               </T>,
               () => setTf(tf === 'ALL' ? 'auto' : 'ALL'),
               tf === 'ALL',
             )}
-            {tb(<Ic n={mode === 'line' ? 'candle' : 'line'} size={18} c={C.txt2} />, () =>
+            {tb(<Ic n={mode === 'line' ? 'candle' : 'line'} size={15} c={C.txt2} />, () =>
               setMode(mode === 'line' ? 'candle' : 'line'),
             )}
             {tb(
-              <T w="b" size={13} c={ind.length ? C.ac2 : C.txt2} style={{ fontStyle: 'italic' }}>
-                fx{ind.length + t7.length ? ' ' + (ind.length + t7.length) : ''}
-              </T>,
+              <>
+                <T w="b" size={12} c={ind.length ? C.ac2 : C.txt2} style={{ fontStyle: 'italic' }}>
+                  fx{ind.length + t7.length ? ' ' + (ind.length + t7.length) : ''}
+                </T>
+                <Ic n="chev" size={11} c={C.txt2} />
+              </>,
               () => setCm(cm === 'fx' ? null : 'fx'),
               cm === 'fx' || ind.length > 0,
             )}
             {tb(
-              <T w="s" size={12.5}>
-                <T w="s" size={12.5} c={pm === 'price' ? C.ink : C.dim}>
+              <T w="s" size={12}>
+                <T w="s" size={12} c={pm === 'price' ? C.ink : C.dim}>
                   Price
                 </T>
-                <T size={12.5} c={C.dim}>
+                <T size={12} c={C.dim}>
                   {' / '}
                 </T>
-                <T w="s" size={12.5} c={pm === 'mcap' ? C.ink : C.dim}>
+                <T w="s" size={12} c={pm === 'mcap' ? C.ink : C.dim}>
                   MC
                 </T>
               </T>,
               () => setPm(pm === 'price' ? 'mcap' : 'price'),
             )}
             {tb(
-              <Ic n="heat" size={17} c={heat !== 'off' ? C.ac2 : C.txt2} />,
+              <Ic n="heat" size={15} c={heat !== 'off' ? C.ac2 : C.txt2} />,
               () => setCm(cm === 'heat' ? null : 'heat'),
               cm === 'heat' || heat !== 'off',
             )}
-            {tb(
-              <T w="b" size={12.5} c={dep ? C.ac2 : C.txt2}>
-                DEPTH
-              </T>,
-              () => setDep(!dep),
-              dep,
-            )}
-            {tb(<Ic n="full" size={17} c={C.txt2} />, () => setFull(true))}
-          </ScrollView>
+            <View style={{ flex: 1 }} />
+            {tb(<Ic n="full" size={15} c={C.txt2} />, () => setFull(true))}
+          </View>
           {cm === 'tf' && (
             <Row gap={7} style={{ paddingHorizontal: 12, paddingBottom: 10, flexWrap: 'wrap' }}>
               {(['auto', ...Object.keys(TF), 'ALL'] as (TFK | 'auto' | 'ALL')[]).map((k) => (
@@ -485,12 +479,15 @@ export default function Terminal() {
                   {(k === 'liq' || k === 'lev') && !LM ? t + (D?.oi ? ' (history filling)' : ' (no perp market)') : t}
                 </Chip>
               ))}
+              <Chip on={dep} onPress={() => setDep(!dep)}>
+                {dep ? 'Depth on' : 'Depth off'}
+              </Chip>
             </Row>
           )}
           <View style={{ paddingLeft: 6 }}>
             <PriceChart
               data={cs.data || []}
-              height={330}
+              height={Math.round(Math.max(330, win.height * 0.5))}
               mode={mode}
               heat={heat}
               ind={ind}

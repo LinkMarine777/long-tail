@@ -1,6 +1,6 @@
 // The chart, drawn natively (react-native-svg) as the Degen terminal's: a price line with an area fading to nothing (or candles), volume
 // along the bottom, the heatmap behind (LIQUIDATIONS = the bot's liquidation map, each hour a column of price bands; TRADED VOLUME = the
-// volume traded at each price, fading as hours pass; LEVELS BY LEVERAGE = each standing liquidation level a soft band coloured by its
+// volume traded at each price, fading as hours pass; LEVELS BY LEVERAGE = each standing liquidation level a crisp line coloured by its
 // leverage), DEPTH from the right edge (the CLOBr order book and the leverage that would be liquidated there, Jupiter Perps' own
 // positions included), the indicators (overlays and panes under the price) and T7's own: big trades, payouts, REAL calls, signals, the
 // consolidation box, the auto pitchfan and the drop from the 48 h high.
@@ -33,6 +33,7 @@ const HVOL = [
   [200, 140, 255],
   [246, 226, 255],
 ]
+const fmtK = (v: number) => (v >= 1e9 ? (v / 1e9).toFixed(1) + 'B' : v >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : v >= 1e3 ? (v / 1e3).toFixed(0) + 'K' : v.toFixed(0))
 export const LEVC = ['124,92,255', '58,100,238', '47,200,215', '57,224,122', '255,176,32', '255,106,61']
 const ramp = (R: number[][], t: number) => {
   t = Math.max(0, Math.min(1, t)) * (R.length - 1)
@@ -153,14 +154,6 @@ export const PriceChart = memo(function PriceChart({
   }
   const n = data.length,
     last = data[n - 1][4]
-  if (heat === 'lev' && lm?.lv)
-    for (const l of lm.lv) {
-      const v = l[1] * k
-      if (Math.abs(v / last - 1) < 0.1) {
-        lo = Math.min(lo, v)
-        hi = Math.max(hi, v)
-      }
-    }
   const pad = (hi - lo) * 0.1 || hi * 0.01 || 1e-9
   lo -= pad
   hi += pad
@@ -184,7 +177,9 @@ export const PriceChart = memo(function PriceChart({
 
   // ---- the heatmap
   const cells: { x: number; y: number; w: number; h: number; c: string; a: number }[] = []
-  const bands: { x: number; y: number; r: number; c: string; a: number }[] = []
+  const bands: { x: number; y: number; r: number; c: string; a: number; tag?: string }[] = []
+  let above = 0,
+    below = 0
   if (heat === 'liq' && lm?.cols?.length) {
     const st = (lm.hi - lm.lo) / lm.R,
       rowPx = ((H - 16) * st * k) / (hi - lo),
@@ -232,13 +227,25 @@ export const PriceChart = memo(function PriceChart({
   } else if (heat === 'lev' && lm?.lv) {
     const mx = Math.max(1, ...lm.lv.map((l) => l[2]))
     const t0 = ts(data[0])
+    // each standing level a crisp line from the hour it opened: thicker and brighter the more money sits there; the
+    // chart's own price range is never stretched for them (levels out of view are summed in a tag above / below)
+    const top = lm.lv.slice().sort((a, b) => b[2] - a[2]).slice(0, 8).map((l) => l[1])
     for (const [ti, p, u, , st] of lm.lv.slice().sort((a, b) => a[2] - b[2])) {
       const v = p * k,
         q = Math.sqrt(u / mx)
-      if (q < 0.12 || v < lo || v > hi) continue
+      if (v > hi) above += u
+      if (v < lo) below += u
+      if (q < 0.15 || v < lo || v > hi) continue
       const i0 = st <= t0 ? 0 : data.findIndex((c) => ts(c) >= st)
       if (i0 < 0) continue
-      bands.push({ x: i0 ? X(i0) : 0, y: y(v), r: Math.max(2, Math.min(14, 3 + 10 * q)), c: LEVC[ti] || LEVC[0], a: 0.08 + 0.5 * q * q })
+      bands.push({
+        x: i0 ? X(i0) : 0,
+        y: y(v),
+        r: 0.6 + 1.6 * q,
+        c: LEVC[ti] || LEVC[0],
+        a: 0.35 + 0.6 * q,
+        tag: top.includes(p) ? (lm.lev?.[ti] ?? '') + 'x' : undefined,
+      })
     }
   }
 
@@ -421,13 +428,6 @@ export const PriceChart = memo(function PriceChart({
               <Stop offset="0" stopColor={ac} stopOpacity={C.dark ? 0.42 : 0.28} />
               <Stop offset="1" stopColor={ac} stopOpacity={0} />
             </LinearGradient>
-            {bands.map((b, i) => (
-              <LinearGradient key={i} id={'lb' + i} x1="0" y1="0" x2="0" y2="1">
-                <Stop offset="0" stopColor={`rgb(${b.c})`} stopOpacity={0} />
-                <Stop offset="0.5" stopColor={`rgb(${b.c})`} stopOpacity={b.a} />
-                <Stop offset="1" stopColor={`rgb(${b.c})`} stopOpacity={0} />
-              </LinearGradient>
-            ))}
           </Defs>
           {ticks.map((t, i) => (
             <Line key={'g' + i} x1={0} x2={PW} y1={y(t)} y2={y(t)} stroke={C.ln2} strokeWidth={1} strokeDasharray="2 5" opacity={0.8} />
@@ -436,8 +436,25 @@ export const PriceChart = memo(function PriceChart({
             <Rect key={'h' + i} x={c.x} y={c.y} width={c.w} height={c.h} fill={`rgb(${c.c})`} opacity={c.a} />
           ))}
           {bands.map((b, i) => (
-            <Rect key={'b' + i} x={b.x} y={b.y - b.r} width={PW - b.x} height={b.r * 2} fill={`url(#lb${i})`} />
+            <Rect key={'b' + i} x={b.x} y={b.y - b.r} width={PW - b.x} height={b.r * 2} fill={`rgb(${b.c})`} opacity={b.a} />
           ))}
+          {bands.map((b, i) =>
+            b.tag ? (
+              <SvgText key={'bt' + i} x={PW - 4} y={b.y - b.r - 2} fontSize={9.5} fontFamily={F.s} fill={`rgb(${b.c})`} textAnchor="end">
+                {b.tag}
+              </SvgText>
+            ) : null,
+          )}
+          {heat === 'lev' && above > 0 && (
+            <SvgText x={6} y={14} fontSize={10} fontFamily={F.s} fill={C.dim}>
+              {'↑ $' + fmtK(above) + ' more above'}
+            </SvgText>
+          )}
+          {heat === 'lev' && below > 0 && (
+            <SvgText x={6} y={H - VH - 8} fontSize={10} fontFamily={F.s} fill={C.dim}>
+              {'↓ $' + fmtK(below) + ' more below'}
+            </SvgText>
+          )}
           {ichi &&
             data.map((_, i) => {
               const a = ichi.a[i],
