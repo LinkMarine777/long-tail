@@ -56,7 +56,7 @@ export function Header({
           </Pressable>
         )}
         <View style={{ marginRight: 8 }}>
-          <T7Mark h={25} blue={C.dark ? '#3a64ee' : '#2a5ada'} />
+          <T7Mark h={25} dark={C.dark} />
           <View
             style={{
               position: 'absolute',

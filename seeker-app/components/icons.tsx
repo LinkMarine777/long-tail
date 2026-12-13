@@ -1,6 +1,6 @@
 // Our own icons, drawn here (no emoji, no icon font): the site's 24-px grid, 2-px lines, square-ish ends; plus the T7 mark,
 // the brain's mark and the four Long Tail logos (terminal/nav.js T7LT / T7SwapX, the same drawings).
-import Svg, { Circle, G, Line, Path, Rect } from 'react-native-svg'
+import Svg, { Circle, Defs, Ellipse, G, Line, LinearGradient, Path, Rect, Stop } from 'react-native-svg'
 import { View } from 'react-native'
 
 type P = { n: string; size?: number; c?: string; w?: number }
@@ -102,13 +102,70 @@ export function BrainMark({ size = 22, c = '#fff' }: { size?: number; c?: string
 }
 
 // the T7 mark: blue T7 with the amber bar under the 7
-export function T7Mark({ h = 30, blue = '#3a64ee' }: { h?: number; blue?: string }) {
+// Our own gecko (top-down, heading right; viewBox 0 0 40 20), for the Long Tail edition. Not CoinGecko's mascot: an
+// original drawing in its colours. pose 'a' / 'b' = the two steps of its run (diagonal legs together).
+export function GeckoParts({ pose = 'a', c = '#2fa64a', tail = '#ffb020' }: { pose?: 'a' | 'b'; c?: string; tail?: string }) {
+  const A = pose === 'a'
+  const legs = [
+    A ? [27, 8, 29, 4.3, 31.4, 3.4] : [27, 8, 25.6, 4.4, 26.8, 2.7],
+    A ? [27, 12, 25.6, 15.6, 26.8, 17.3] : [27, 12, 29, 15.7, 31.4, 16.6],
+    A ? [18, 8.2, 16, 4.8, 16.4, 3] : [18, 8.2, 19.8, 4.6, 22.2, 3.8],
+    A ? [18, 11.8, 19.8, 15.4, 22.2, 16.2] : [18, 11.8, 16, 15.2, 16.4, 17],
+  ]
   return (
-    <View style={{ height: h, width: h * 1.45 }}>
-      <Svg width={h * 1.45} height={h} viewBox="0 0 58 40">
-        <Path d="M2 4h24v8h-8v26H9V12H2z" fill={blue} />
-        <Path d="M29 4h27v7L42 38h-9.5l13-26H29z" fill={blue} />
-        <Rect x={44} y={33} width={13} height={5} fill="#ffb020" />
+    <G>
+      <Path d="M0.6 10 C5 9.3 10 8.5 16.5 8.1 L16.5 11.9 C10 11.5 5 10.7 0.6 10Z" fill={tail} />
+      {legs.map((l, i) => (
+        <G key={i}>
+          <Path
+            d={`M${l[0]} ${l[1]} L${l[2]} ${l[3]} L${l[4]} ${l[5]}`}
+            stroke={c}
+            strokeWidth={1.5}
+            fill="none"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <Circle cx={l[4]} cy={l[5]} r={1} fill={c} />
+        </G>
+      ))}
+      <Ellipse cx={22.5} cy={10} rx={7.2} ry={3.1} fill={c} />
+      <Path d="M28 7.6 C31 6.6 35 7.2 37.4 10 C35 12.8 31 13.4 28 12.4Z" fill={c} />
+      <Circle cx={20} cy={10} r={0.9} fill="#a8e070" />
+      <Circle cx={23.5} cy={9.3} r={0.8} fill="#a8e070" />
+      <Circle cx={23.5} cy={10.9} r={0.7} fill="#a8e070" />
+      <Circle cx={33.4} cy={8.6} r={0.95} fill="#ffe36b" />
+      <Circle cx={33.4} cy={11.4} r={0.95} fill="#ffe36b" />
+    </G>
+  )
+}
+export function Gecko({ w = 80, pose = 'a' }: { w?: number; pose?: 'a' | 'b' }) {
+  return (
+    <Svg width={w} height={w / 2} viewBox="0 0 40 20">
+      <GeckoParts pose={pose} />
+    </Svg>
+  )
+}
+
+// The T7 mark, Long Tail edition: the letters in gecko greens, and the old amber dash is now a small gecko's tail.
+export function T7Mark({ h = 30, dark = true, gecko = true }: { h?: number; dark?: boolean; gecko?: boolean }) {
+  const w = h * (70 / 42)
+  const id = dark ? 't7gd' : 't7gl'
+  return (
+    <View style={{ height: h, width: w }}>
+      <Svg width={w} height={h} viewBox="0 0 70 42">
+        <Defs>
+          <LinearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={dark ? '#b4e06a' : '#6fb52c'} />
+            <Stop offset="1" stopColor={dark ? '#76b82e' : '#3f8a1f'} />
+          </LinearGradient>
+        </Defs>
+        <Path d="M2 4h24v8h-8v26H9V12H2z" fill={`url(#${id})`} />
+        <Path d="M29 4h27v7L42 38h-9.5l13-26H29z" fill={`url(#${id})`} />
+        {gecko ? (
+          <G transform="translate(43 29.6) scale(0.64)">
+            <GeckoParts c={dark ? '#2fa64a' : '#23803a'} />
+          </G>
+        ) : null}
       </Svg>
     </View>
   )

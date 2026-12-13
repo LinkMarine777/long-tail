@@ -55,7 +55,7 @@ export function MenuSheet({ open, close, openCoins }: { open: boolean; close: ()
     <Sheet
       open={open}
       close={close}
-      title={<T7Mark h={22} blue={C.dark ? '#3a64ee' : '#2a5ada'} />}
+      title={<T7Mark h={22} dark={C.dark} />}
       sub="Degen Emulator"
     >
       <ScrollView contentContainerStyle={{ padding: 8, paddingBottom: 20 }}>
