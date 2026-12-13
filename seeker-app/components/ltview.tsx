@@ -1,17 +1,18 @@
 // The four Long Tail tools (CoinGecko x Superteam Long Tail hackathon), each opening with its logo like terminal7.xyz's Long Tail
 // pages: Launch survival, Swap X-Ray, Will it survive?, Scout + the Long Tail Bot. All on CoinGecko's on-chain data.
 import { useQuery } from '@tanstack/react-query'
-import { router, useLocalSearchParams } from 'expo-router'
-import { useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useState } from 'react'
 import { Linking, Pressable, TextInput, View } from 'react-native'
 import { C, F } from '@/constants/theme'
 import { Odds } from '@/components/dock'
 import { Ic, LT_TOOLS, LTK, LTLogo } from '@/components/icons'
-import { Page } from '@/components/page'
 import { Activity, Btn, CgCredit, Chips, Dim, Err, H, KV, Logo, Panel, Row, T, upDn } from '@/components/ui'
 import { useSession } from '@/features/session'
 import { execution, findCoins, launches, ltBot, survival } from '@/utils/api'
 import { ago, pct, usd } from '@/utils/fmt'
+
+// back to the terminal (optionally on a coin), set by the terminal screen
+export const LTNav = createContext<{ open: (m?: string) => void }>({ open: () => {} })
 
 const inp = () =>
   ({
@@ -26,33 +27,11 @@ const inp = () =>
     height: 46,
   }) as const
 
-export default function LongTail() {
-  const { k } = useLocalSearchParams<{ k: LTK }>()
+// one of the four tools, drawn inside the terminal screen (the bottom bar and header stay; switching is instant)
+export function LTView({ k }: { k: LTK }) {
   const t = LT_TOOLS.find((x) => x[0] === k) || LT_TOOLS[0]
   return (
-    <Page>
-      {/* the four tools, the page's own lit (the site's Long Tail header row) */}
-      <Row gap={8}>
-        {LT_TOOLS.map(([kk, n]) => (
-          <Pressable
-            key={kk}
-            accessibilityLabel={n}
-            onPress={() => router.replace(('/lt/' + kk) as any)}
-            style={{
-              flex: 1,
-              height: 46,
-              borderRadius: 14,
-              alignItems: 'center',
-              justifyContent: 'center',
-              backgroundColor: kk === t[0] ? C.on : C.pn,
-              borderWidth: 1,
-              borderColor: kk === t[0] ? C.ac : C.ln,
-            }}
-          >
-            <LTLogo k={kk} size={26} />
-          </Pressable>
-        ))}
-      </Row>
+    <View style={{ padding: 16, gap: 14 }}>
       <Row gap={14} style={{ paddingVertical: 4 }}>
         <View
           style={{
@@ -73,7 +52,7 @@ export default function LongTail() {
             {t[1]}
           </T>
           <Dim size={13.5}>{t[2]}</Dim>
-          <T w="s" size={11.5} c={C.dark ? '#8dc63f' : '#4d7a12'} style={{ marginTop: 3, letterSpacing: 0.5 }}>
+          <T w="s" size={11.5} c={C.ac2} style={{ marginTop: 3, letterSpacing: 0.5 }}>
             DATA FROM COINGECKO
           </T>
         </View>
@@ -86,7 +65,7 @@ export default function LongTail() {
       <Dim size={11.5} style={{ textAlign: 'center' }}>
         Beta: built live for the CoinGecko x Superteam Long Tail hackathon. Not advice.
       </Dim>
-    </Page>
+    </View>
   )
 }
 
@@ -285,6 +264,7 @@ function Survive() {
 }
 
 function Scout() {
+  const nav = useContext(LTNav)
   const [lp, setLp] = useState('')
   const nl = useQuery({ queryKey: ['launches', lp], queryFn: () => launches(lp), refetchInterval: 60000 })
   const lt = useQuery({ queryKey: ['ltbot'], queryFn: ltBot, refetchInterval: 120000 })
@@ -322,7 +302,7 @@ function Scout() {
             )}
           </Row>
         )}
-        <Btn title="Run it on my paper wallet" onPress={() => router.navigate('/')} />
+        <Btn title="Run it on my paper wallet" onPress={() => nav.open()} />
         <Dim size={11.5}>In the terminal: BUY · Bots · Long Tail Bot.</Dim>
       </Panel>
       <Panel>
@@ -344,7 +324,7 @@ function Scout() {
         />
         {nl.isLoading && <Activity />}
         {(nl.data || []).slice(0, 25).map((x) => (
-          <Pressable key={x.m} onPress={() => router.navigate({ pathname: '/', params: { m: x.m } })}>
+          <Pressable key={x.m} onPress={() => nav.open(x.m)}>
             <Row style={{ borderTopWidth: 1, borderTopColor: C.ln, paddingTop: 9 }}>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <T w="b" size={14.5} numberOfLines={1}>

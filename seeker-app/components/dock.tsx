@@ -416,7 +416,7 @@ export function Tape({ m, sym }: { m: string; sym: string }) {
 }
 
 // ---------------- OVERVIEW ----------------
-export function Overview({ m, a, d }: { m: string; a?: Asset | null; d?: Derivs }) {
+export function OverviewOld({ m, a, d }: { m: string; a?: Asset | null; d?: Derivs }) {
   return (
     <View style={{ gap: 12 }}>
       <Lev d={d} />
@@ -441,7 +441,7 @@ export function Overview({ m, a, d }: { m: string; a?: Asset | null; d?: Derivs 
     </View>
   )
 }
-function Lev({ d }: { d?: Derivs }) {
+export function Lev({ d }: { d?: Derivs }) {
   if (!d) return null
   if (!d.oi)
     return (

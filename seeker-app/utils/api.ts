@@ -141,10 +141,40 @@ export type Asset = {
   launchpad?: string
   createdAt?: string
   tags?: string[]
-  stats5m?: { priceChange?: number }
-  stats1h?: { priceChange?: number }
-  stats6h?: { priceChange?: number }
-  stats24h?: { priceChange?: number; buyVolume?: number; sellVolume?: number; holderChange?: number }
+  stats5m?: St
+  stats1h?: St
+  stats6h?: St
+  stats24h?: St
+  twitter?: string
+  website?: string
+  telegram?: string
+  dev?: string
+  circSupply?: number
+  totalSupply?: number
+  isVerified?: boolean
+  audit?: {
+    mintAuthorityDisabled?: boolean
+    freezeAuthorityDisabled?: boolean
+    topHoldersPercentage?: number
+    devBalancePercentage?: number
+    devMints?: number
+    botHoldersPercentage?: number
+    bundlerStats?: { currentBundlerHoldersPercentage?: number }
+    snipersPercentage?: number
+    insidersPercentage?: number
+  }
+}
+export type St = {
+  priceChange?: number
+  buyVolume?: number
+  sellVolume?: number
+  holderChange?: number
+  numBuys?: number
+  numSells?: number
+  numTraders?: number
+  numOrganicBuyers?: number
+  numNetBuyers?: number
+  buyOrganicVolume?: number
 }
 const jj = async <T = any>(u: string): Promise<T> => {
   const r = await fetch(u, { headers: { accept: 'application/json' } })
@@ -223,6 +253,13 @@ export type Derivs = {
   ex?: { n: string; f: number | null; oi: number | null }[]
   liq?: { below: number; above: number; top: [number, number, string, number][] }
   none?: number
+  m?: string
+  base?: string
+  perp?: string
+  k?: number
+  stock?: boolean
+  vol?: number
+  jp?: { L: number; S: number; n: number }
 }
 export const derivs = (m: string) => req<Derivs>('/coin/' + m + '/derivs')
 
@@ -312,3 +349,13 @@ export const FAM: Record<string, [string, string]> = {
 }
 export const survival = () => req<any>('/survival')
 export const execution = (w: string) => req<any>('/execution/' + w)
+
+// CLOBr (the bot's hour-delayed copy, as the token page's CLOBr ANALYTICS) and what each top holder is
+export const clobr = (m: string) => req<any>('/clobr?mint=' + m + '&d=1')
+export const holderLabels = (m: string) => req<any>('/coin/' + m + '/holders')
+export const BOT_WS = 'wss://war-room-bot.linkmarine777.workers.dev'
+export const depth = (m: string) => req<{ price: number; score: string; levels: [number, number, number][] }>('/depth?mint=' + m + '&d=1')
+export const realScore = (m: string) => req<any>('/coin/' + m + '/real')
+export const tokenInfo = (m: string) => req<any>('/token/' + m)
+export const coinNews = (m: string) => req<{ n: [number, string, string, string][] }>('/coin/' + m + '/news')
+export const coinLend = (m: string) => req<any>('/coin/' + m + '/lend')

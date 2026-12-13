@@ -5,12 +5,22 @@ import { router } from 'expo-router'
 import { ReactNode } from 'react'
 import { Pressable, ScrollView, View } from 'react-native'
 import { C } from '@/constants/theme'
-import { BrainMark, Ic, LT_TOOLS, LTLogo, T7Mark } from '@/components/icons'
+import { BrainMark, Ic, LT_TOOLS, LTK, LTLogo, T7Mark } from '@/components/icons'
 import { Dim, Row, Sheet, T } from '@/components/ui'
 import { useSession } from '@/features/session'
 import { short } from '@/utils/fmt'
 
-export function MenuSheet({ open, close, openCoins }: { open: boolean; close: () => void; openCoins: () => void }) {
+export function MenuSheet({
+  open,
+  close,
+  openCoins,
+  onTool,
+}: {
+  open: boolean
+  close: () => void
+  openCoins: () => void
+  onTool: (k: LTK | 'term') => void
+}) {
   const { session, signIn, signOut } = useSession()
   const go = (fn: () => void) => () => {
     close()
@@ -60,7 +70,7 @@ export function MenuSheet({ open, close, openCoins }: { open: boolean; close: ()
     >
       <ScrollView contentContainerStyle={{ padding: 8, paddingBottom: 20 }}>
         {head('TRADE')}
-        {item(<Ic n="line" size={21} c={C.ac2} />, 'Terminal', 'Chart, positions, trades', close)}
+        {item(<Ic n="line" size={21} c={C.ac2} />, 'Terminal', 'Chart, positions, trades', go(() => onTool('term')))}
         {item(
           <Ic n="search" size={21} c={C.ac2} />,
           'Coins',
@@ -78,7 +88,7 @@ export function MenuSheet({ open, close, openCoins }: { open: boolean; close: ()
               justifyContent: 'center',
             }}
           >
-            <BrainMark size={16} />
+            <BrainMark size={16} c={C.onAc} />
           </View>,
           'The brain',
           'Top signals, signals firing now, ask about any coin',
@@ -90,7 +100,7 @@ export function MenuSheet({ open, close, openCoins }: { open: boolean; close: ()
             <LTLogo k={k} size={26} />,
             n,
             s,
-            go(() => router.push(('/lt/' + k) as any)),
+            go(() => onTool(k)),
           ),
         )}
         {head('COMMUNITY')}

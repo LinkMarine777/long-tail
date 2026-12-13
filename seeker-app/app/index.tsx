@@ -1,19 +1,25 @@
 // The Degen terminal, laid out as terminal7.xyz/degen on a phone: the header and the coins sliding by, the coin (name, price,
 // 5m / 1h / 6h / 24h, its numbers), the chart with the levels where leverage would be liquidated, then POSITIONS · TRADES ·
-// OVERVIEW · BRAIN, and the floating BUY bar with the four Long Tail tools. Everything trades the 100 SOL paper wallet.
+// OVERVIEW · CLOBr · CHAT, and the floating BUY bar with the four Long Tail tools. Everything trades the 100 SOL paper wallet.
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { useQuery } from '@tanstack/react-query'
 import * as Clipboard from 'expo-clipboard'
 import { router, useLocalSearchParams } from 'expo-router'
-import { useEffect, useState } from 'react'
-import { Linking, Pressable, RefreshControl, ScrollView, View } from 'react-native'
+import { useEffect, useRef, useState } from 'react'
+import { Animated, BackHandler, Linking, Pressable, RefreshControl, ScrollView, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { C } from '@/constants/theme'
 import { PriceChart } from '@/components/chart'
 import { CoinSheet, ListK, useList } from '@/components/coins'
-import { BrainTab, Overview, Positions, Tape } from '@/components/dock'
+import { ChatTab } from '@/components/chat'
+import { ClobrTab } from '@/components/clobr'
+import { Positions } from '@/components/dock'
+import { useLive } from '@/components/live'
+import { OverviewTab } from '@/components/overview'
+import { TradesTab } from '@/components/tape'
 import { Header, Ticker } from '@/components/header'
-import { Ic, LT_TOOLS, LTLogo } from '@/components/icons'
+import { Ic, LT_TOOLS, LTK, LTLogo } from '@/components/icons'
+import { LTNav, LTView } from '@/components/ltview'
 import { MenuSheet } from '@/components/menu'
 import { SOLM, TradeSheet } from '@/components/trade'
 import { Chip, Dim, Logo, Row, Seg, T, upDn } from '@/components/ui'
@@ -21,7 +27,7 @@ import { UpdateBar } from '@/components/update'
 import { asset, candles, derivs, TF, vol24 } from '@/utils/api'
 import { pct, px, short, usd } from '@/utils/fmt'
 
-type Dock = 'pos' | 'tape' | 'ov' | 'brain'
+type Dock = 'pos' | 'tape' | 'ov' | 'clobr' | 'chat'
 type TFK = keyof typeof TF
 const AUTO = (createdAt?: string): TFK => {
   const age = createdAt ? (Date.now() - Date.parse(createdAt)) / 3.6e6 : 1e9
@@ -43,6 +49,25 @@ export default function Terminal() {
   const [lk, setLk] = useState<ListK>('trend')
   const [lp, setLp] = useState('stonkfun')
   const [copied, setCopied] = useState(false)
+  // the terminal or one of the four Long Tail tools: all in this one screen, so the header and the bottom bar stay put and a
+  // switch is instant (the terminal stays mounted under a tool, scrolled where it was)
+  const [view, setView] = useState<'term' | LTK>('term')
+  const [fade] = useState(() => new Animated.Value(1))
+  const toolSv = useRef<any>(null)
+  const go = (v: 'term' | LTK) => {
+    setView(v)
+    toolSv.current?.scrollTo?.({ y: 0, animated: false })
+    fade.setValue(0.55)
+    Animated.timing(fade, { toValue: 1, duration: 180, useNativeDriver: true }).start()
+  }
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (view === 'term') return false
+      go('term')
+      return true
+    })
+    return () => sub.remove()
+  })
 
   // a coin handed over from another page (the brain, Long Tail): follow it
   const [pm, setPm] = useState(p.m)
@@ -62,6 +87,7 @@ export default function Terminal() {
     })
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const pick = (x: string) => {
+    if (view !== 'term') go('term')
     setM(x)
     AsyncStorage.setItem('t7-coin', x)
   }
@@ -76,7 +102,8 @@ export default function Terminal() {
   const ctf: TFK = tf === 'auto' ? AUTO(A?.createdAt) : tf
   const cs = useQuery({ queryKey: ['candles', m, ctf], queryFn: () => candles(m, ctf), refetchInterval: 20000 })
   const dv = useQuery({ queryKey: ['derivs', m], queryFn: () => derivs(m), refetchInterval: 60000 })
-  const D = dv.data
+  const D = dv.data && (!dv.data.m || dv.data.m === m) ? dv.data : null
+  const L = useLive(m, D)
   const perp = !!D?.oi || m === SOLM
   const ch24 = A?.stats24h?.priceChange
   const chips: [string, number | undefined][] = [
@@ -132,10 +159,31 @@ export default function Terminal() {
         onMenu={() => setMenu(true)}
         onSearch={() => setCoins('find')}
         onBrain={() => router.push('/brain' as any)}
-        onWallet={() => setDock('pos')}
+        onWallet={() => {
+          go('term')
+          setDock('pos')
+        }}
+        onHome={() => go('term')}
       />
       <Ticker list={list.data} onPick={pick} />
-      <ScrollView
+      {view !== 'term' && (
+        <Animated.View style={{ flex: 1, opacity: fade }}>
+          <LTNav.Provider
+            value={{
+              open: (x?: string) => {
+                if (x) pick(x)
+                go('term')
+              },
+            }}
+          >
+            <ScrollView ref={toolSv} contentContainerStyle={{ paddingBottom: 110 + ins.bottom }}>
+              <LTView k={view} />
+            </ScrollView>
+          </LTNav.Provider>
+        </Animated.View>
+      )}
+      <Animated.ScrollView
+        style={view !== 'term' ? { display: 'none' } : { opacity: fade }}
         contentContainerStyle={{ paddingBottom: 110 + ins.bottom }}
         refreshControl={<RefreshControl refreshing={false} onRefresh={refresh} tintColor={C.dim} />}
       >
@@ -252,7 +300,7 @@ export default function Terminal() {
             {tb(
               <>
                 <Ic n="heat" size={17} c={heat ? C.ac2 : C.txt2} />
-                <T w="s" size={12.5} c={heat ? (C.dark ? '#fff' : C.ac) : C.txt2}>
+                <T w="s" size={12.5} c={heat ? (C.dark ? C.ac2 : C.ac) : C.txt2}>
                   Liquidations
                 </T>
               </>,
@@ -291,7 +339,7 @@ export default function Terminal() {
             }}
           >
             <Row gap={5}>
-              <View style={{ width: 14, height: 2, backgroundColor: C.dark ? '#4a7aff' : C.ac }} />
+              <View style={{ width: 14, height: 2, backgroundColor: C.line }} />
               <T size={12} c={C.dim}>
                 ${A?.symbol || ''}
               </T>
@@ -315,20 +363,22 @@ export default function Terminal() {
               ['pos', 'Positions'],
               ['tape', 'Trades'],
               ['ov', 'Overview'],
-              ['brain', 'Brain'],
+              ['clobr', 'CLOBr'],
+              ['chat', 'Chat'],
             ]}
             on={dock}
             set={setDock}
           />
           {dock === 'pos' && <Positions openCoin={pick} />}
-          {dock === 'tape' && <Tape m={m} sym={A?.symbol || 'COIN'} />}
-          {dock === 'ov' && <Overview m={m} a={A} d={D} />}
-          {dock === 'brain' && <BrainTab key={m} m={m} />}
+          {dock === 'tape' && <TradesTab L={L} d={D} a={A} sym={A?.symbol || 'COIN'} />}
+          {dock === 'ov' && <OverviewTab key={m} m={m} a={A} d={D} />}
+          {dock === 'clobr' && <ClobrTab key={m} m={m} sym={A?.symbol || ''} price={A?.usdPrice} />}
+          {dock === 'chat' && <ChatTab key={m} m={m} sym={A?.symbol || ''} />}
           <Dim size={11.5} style={{ textAlign: 'center' }}>
             Degen Emulator · paper trading only, nothing is sent on chain · not advice
           </Dim>
         </View>
-      </ScrollView>
+      </Animated.ScrollView>
 
       {/* the floating bar: BUY + the four Long Tail tools */}
       <View
@@ -366,7 +416,7 @@ export default function Terminal() {
             transform: [{ scale: pressed ? 0.97 : 1 }],
           })}
         >
-          <T w="b" size={17} c="#fff" numberOfLines={1}>
+          <T w="b" size={17} c={C.onAc} numberOfLines={1}>
             BUY {(A?.symbol || '').slice(0, 10)}
           </T>
         </Pressable>
@@ -374,14 +424,16 @@ export default function Terminal() {
           <Pressable
             key={k}
             accessibilityLabel={n}
-            onPress={() => router.push(('/lt/' + k) as any)}
+            onPress={() => go(view === k ? 'term' : k)}
             style={({ pressed }) => ({
               width: 46,
               height: 46,
               borderRadius: 16,
               alignItems: 'center',
               justifyContent: 'center',
-              backgroundColor: pressed ? C.pn3 : 'transparent',
+              backgroundColor: view === k ? C.on : pressed ? C.pn3 : 'transparent',
+              borderWidth: view === k ? 1 : 0,
+              borderColor: C.ac,
             })}
           >
             <LTLogo k={k} size={27} />
@@ -400,7 +452,7 @@ export default function Terminal() {
         lp={lp}
         setLp={(l) => setList(lk, l)}
       />
-      <MenuSheet open={menu} close={() => setMenu(false)} openCoins={() => setCoins('list')} />
+      <MenuSheet open={menu} close={() => setMenu(false)} openCoins={() => setCoins('list')} onTool={go} />
     </View>
   )
 }

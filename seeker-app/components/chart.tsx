@@ -1,7 +1,7 @@
 // The chart, drawn natively (react-native-svg) the way the Degen Emulator's chart looks: a price line with an area fading to nothing
 // (or candles), volume bars along the bottom, the leverage that would be liquidated at each price as bars from the right edge
 // (red above the price, green below), a dashed line at the price with its tag, the price scale on the right in mono.
-import { useState } from 'react'
+import { memo, useState } from 'react'
 import { LayoutChangeEvent, View } from 'react-native'
 import Svg, { Defs, G, Line, LinearGradient, Path, Rect, Stop, Text as SvgText } from 'react-native-svg'
 import { C, F } from '@/constants/theme'
@@ -14,7 +14,7 @@ const tm = (t: number) => {
   return (d.getHours() % 12 || 12) + ':' + String(d.getMinutes()).padStart(2, '0') + (d.getHours() < 12 ? ' AM' : ' PM')
 }
 
-export function PriceChart({
+export const PriceChart = memo(function PriceChart({
   data,
   height = 300,
   mode = 'line',
@@ -74,7 +74,7 @@ export function PriceChart({
   // liquidation levels: bars from the price scale's edge, longest = 34% of the plot
   const lv = (liq || []).filter((l) => l[0] > lo && l[0] < hi)
   const lmax = Math.max(...lv.map((l) => l[1]), 1)
-  const ac = C.dark ? '#4a7aff' : C.ac
+  const ac = C.line
   return (
     <View onLayout={onL} style={{ height }}>
       {w > 0 && (
@@ -155,7 +155,7 @@ export function PriceChart({
             </SvgText>
           ))}
           <Rect x={PW + 2} y={y(last) - 10} width={AX - 4} height={20} rx={4} fill={ac} />
-          <SvgText x={PW + 7} y={y(last) + 4} fill="#fff" fontSize={11} fontFamily={F.monoM}>
+          <SvgText x={PW + 7} y={y(last) + 4} fill={C.onAc} fontSize={11} fontFamily={F.monoM}>
             {px(last).replace('$', '')}
           </SvgText>
           {[0.25, 0.75].map((f) => {
@@ -178,7 +178,7 @@ export function PriceChart({
       )}
     </View>
   )
-}
+})
 
 // a small 24 h line (the coin lists)
 export function Spark({ v, w = 64, h = 24 }: { v: number[]; w?: number; h?: number }) {

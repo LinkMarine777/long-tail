@@ -116,7 +116,7 @@ export function AskBrain({ q0 }: { q0?: string }) {
             justifyContent: 'center',
           }}
         >
-          <BrainMark size={19} />
+          <BrainMark size={19} c={C.onAc} />
         </View>
         <View style={{ flex: 1 }}>
           <T w="b" size={13} style={{ letterSpacing: 0.5 }}>

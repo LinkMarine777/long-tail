@@ -63,7 +63,7 @@ export default function Brain() {
                       backgroundColor: win === k ? C.ac : C.pn2,
                     }}
                   >
-                    <T w="b" size={12} c={win === k ? '#fff' : C.dim}>
+                    <T w="b" size={12} c={win === k ? C.onAc : C.dim}>
                       {k.toUpperCase()}
                     </T>
                   </Pressable>

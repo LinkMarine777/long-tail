@@ -103,7 +103,7 @@ export function Seg<K extends string>({
           <T
             w="b"
             size={small ? 11.5 : 12.5}
-            c={on === k ? '#fff' : C.dim}
+            c={on === k ? C.onAc : C.dim}
             numberOfLines={1}
             style={caps ? { letterSpacing: 0.6, textTransform: 'uppercase' } : undefined}
           >
@@ -174,7 +174,7 @@ export function Chip({
       ]}
     >
       {icon}
-      <T w="s" size={12.5} c={on ? (C.dark ? '#fff' : C.ac) : C.txt2}>
+      <T w="s" size={12.5} c={on ? (C.dark ? C.ac2 : C.ac) : C.txt2}>
         {children}
       </T>
     </Pressable>
@@ -205,7 +205,7 @@ export function Btn({
     sec: C.pn2,
     ghost: 'transparent',
   }[kind]
-  const fg = kind === 'sec' || kind === 'ghost' ? C.ink : '#fff'
+  const fg = kind === 'sec' || kind === 'ghost' ? C.ink : kind === 'pri' ? C.onAc : '#fff'
   return (
     <Pressable
       onPress={onPress}

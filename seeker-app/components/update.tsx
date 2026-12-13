@@ -32,7 +32,7 @@ export function UpdateBar() {
         marginTop: 8,
       }}
     >
-      <T w="b" c="#fff">
+      <T w="b" c={C.onAc}>
         Update ready: version {u.version}. Tap to install
       </T>
       {!!u.notes && (

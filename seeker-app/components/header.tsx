@@ -17,12 +17,14 @@ export function Header({
   onBrain,
   onWallet,
   onBack,
+  onHome,
 }: {
   onMenu?: () => void
   onSearch: () => void
   onBrain: () => void
   onWallet: () => void
   onBack?: () => void
+  onHome?: () => void
 }) {
   const ins = useSafeAreaInsets()
   const { session } = useSession()
@@ -55,7 +57,7 @@ export function Header({
             <Ic n="menu" size={24} c={C.txt2} />
           </Pressable>
         )}
-        <View style={{ marginRight: 8 }}>
+        <Pressable onPress={onHome} disabled={!onHome} accessibilityLabel="Terminal" style={{ marginRight: 8 }}>
           <T7Mark h={25} dark={C.dark} />
           <View
             style={{
@@ -68,7 +70,7 @@ export function Header({
               backgroundColor: '#22c55e',
             }}
           />
-        </View>
+        </Pressable>
         <Pressable
           onPress={onSearch}
           style={{
@@ -89,8 +91,8 @@ export function Header({
             Search
           </T>
         </Pressable>
-        {round(C.ac, <BrainMark size={22} />, onBrain, 'Ask the brain')}
-        {round(session ? C.ac : C.pn2, <Ic n="wallet" size={19} c={session ? '#fff' : C.ac2} />, onWallet, 'Wallet')}
+        {round(C.ac, <BrainMark size={22} c={C.onAc} />, onBrain, 'Ask the brain')}
+        {round(session ? C.ac : C.pn2, <Ic n="wallet" size={19} c={session ? C.onAc : C.ac2} />, onWallet, 'Wallet')}
       </Row>
     </View>
   )
