@@ -1,6 +1,6 @@
 {
   "versionCode": 4,
   "version": "1.3.0",
-  "url": "https://github.com/LinkMarine777/long-tail/raw/main/seeker-app/release/terminal7-seeker-1.3.0.apk",
+  "url": "https://raw.githubusercontent.com/LinkMarine777/long-tail/3b4a98d1eb73231186fe61e11c267fba2e786a75/seeker-app/release/terminal7-seeker-1.3.0.apk",
   "notes": "Every T7 chart indicator and mark, liquidation / volume / leverage heatmaps, CLOBr depth, the Trades / Overview / CLOBr / chat tabs, the Range (LP + grid) ticket, a watchlist, smooth switching between the four Long Tail tools, and the gecko loading screen."
 }
