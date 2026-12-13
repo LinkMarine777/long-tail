@@ -1,10 +1,12 @@
-// Learn more https://docs.expo.io/guides/customizing-metro
-const { getDefaultConfig } = require('expo/metro-config');
+const { getDefaultConfig } = require('expo/metro-config')
+const path = require('path')
 
 /** @type {import('expo/metro-config').MetroConfig} */
-const config = getDefaultConfig(__dirname);
+const config = getDefaultConfig(__dirname)
 
-// Add polyfill resolvers
-config.resolver.extraNodeModules.crypto = require.resolve('expo-crypto');
+// Cache transforms per project; the machine-wide Metro cache can serve stale transforms from other projects.
+config.cacheStores = ({ FileStore }) => [
+  new FileStore({ root: path.join(__dirname, 'node_modules', '.cache', 'metro') }),
+]
 
-module.exports = config;
+module.exports = config

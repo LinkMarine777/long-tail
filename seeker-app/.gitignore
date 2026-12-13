@@ -39,3 +39,8 @@ ios/
 *.apk
 *.aab
 .env
+
+# agent skills the template installs
+.agents/
+.claude/
+skills-lock.json

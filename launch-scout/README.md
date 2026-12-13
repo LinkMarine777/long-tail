@@ -17,7 +17,9 @@ Server: `https://war-room-bot.linkmarine777.workers.dev/scout/mcp` (streamable H
 claude mcp add --transport http launch-scout https://war-room-bot.linkmarine777.workers.dev/scout/mcp
 ```
 
-![Launch Scout](docs/scout-desktop.png)
+| Desktop | Phone |
+|---|---|
+| ![Launch Scout](docs/scout-desktop.png) | ![Launch Scout, phone](docs/scout-phone.png) |
 
 ## Built during the hackathon
 

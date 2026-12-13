@@ -4,7 +4,9 @@
 
 Every swap a Solana wallet made, priced against the market the minute before it. What slippage, price impact, a coin's own transfer tax (StonkFun coins' holder tax and other Token-2022 fees), app fees, tips and network fees really cost. No profits shown: only how well the trades were executed.
 
-![Execution Quality Report](docs/execution-desktop.png)
+| The page | A wallet's report | On a phone |
+|---|---|---|
+| ![Execution Quality Report](docs/execution-desktop.png) | ![A report](docs/execution-report.png) | ![On a phone](docs/execution-phone.png) |
 
 ## Built during the hackathon
 
