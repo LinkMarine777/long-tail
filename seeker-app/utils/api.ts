@@ -20,7 +20,7 @@ export async function req<T = any>(
   path: string,
   opt: { method?: string; body?: unknown; auth?: boolean } = {},
 ): Promise<T> {
-  const headers: Record<string, string> = { origin: AppConfig.origin, accept: 'application/json' }
+  const headers: Record<string, string> = { origin: AppConfig.origin, accept: 'application/json', 'x-t7-app': 'seeker' }
   if (opt.body) headers['content-type'] = 'application/json'
   const s = await getSession()
   if (opt.auth && !s) throw new Error('Connect your wallet first')
@@ -124,3 +124,191 @@ export const paperSell = (id: number, frac = 1) =>
   req<{ me: Paper }>('/sim/close', { method: 'POST', auth: true, body: { id, frac } })
 export const paperReset = () => req<{ me: Paper }>('/sim/reset', { method: 'POST', auth: true })
 export const board = () => req<any>('/sim/lb')
+
+// ---------- the degen terminal (same calls as terminal7.xyz/degen) ----------
+export const JD = 'https://datapi.jup.ag'
+export type Asset = {
+  id: string
+  symbol: string
+  name: string
+  icon?: string
+  usdPrice?: number
+  mcap?: number
+  fdv?: number
+  liquidity?: number
+  holderCount?: number
+  organicScore?: number
+  launchpad?: string
+  createdAt?: string
+  tags?: string[]
+  stats5m?: { priceChange?: number }
+  stats1h?: { priceChange?: number }
+  stats6h?: { priceChange?: number }
+  stats24h?: { priceChange?: number; buyVolume?: number; sellVolume?: number; holderChange?: number }
+}
+const jj = async <T = any>(u: string): Promise<T> => {
+  const r = await fetch(u, { headers: { accept: 'application/json' } })
+  if (!r.ok) throw new Error('Jupiter ' + r.status)
+  return r.json()
+}
+export const vol24 = (a?: Asset) => (a?.stats24h?.buyVolume || 0) + (a?.stats24h?.sellVolume || 0)
+export async function trending(lp: string): Promise<Asset[]> {
+  const d = await jj<any>(JD + '/v3/assets?sortBy=popularity&limit=40' + (lp ? '&launchpads=' + lp : ''))
+  return (d.assets || d || []) as Asset[]
+}
+export const MAJORS = [
+  'So11111111111111111111111111111111111111112',
+  'cbbtcf3aa214zXHbiAZQwf4122FBYbraNdFqgw4iMij',
+  '7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs',
+  'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN',
+  'jtojtomepa8beP8AuQc6eXt5FriJwfFMwQx2v2f9mCL',
+]
+export async function majors(): Promise<Asset[]> {
+  const [base, st] = await Promise.all([
+    Promise.all(
+      MAJORS.map((m) =>
+        jj<Asset[]>(JD + '/v1/assets/search?query=' + m)
+          .then((r) => r[0])
+          .catch(() => null),
+      ),
+    ),
+    jj<any>(JD + '/v3/assets?sortBy=volume24h&limit=14&tags=stocks')
+      .then((d) => d.assets || [])
+      .catch(() => []),
+  ])
+  return [...base.filter(Boolean), ...st] as Asset[]
+}
+export const findCoins = (q: string) =>
+  jj<Asset[]>(JD + '/v1/assets/search?query=' + encodeURIComponent(q)).then((r) => (r || []).slice(0, 20))
+export const asset = (m: string) =>
+  jj<Asset[]>(JD + '/v1/assets/search?query=' + m).then((r) => (r || []).find((x) => x.id === m) || r[0] || null)
+export type Candle = [number, number, number, number, number, number]
+export const TF = {
+  '1m': ['1_MINUTE', 120],
+  '5m': ['5_MINUTE', 144],
+  '15m': ['15_MINUTE', 144],
+  '1h': ['1_HOUR', 168],
+  '4h': ['4_HOUR', 120],
+} as const
+export async function candles(m: string, tf: keyof typeof TF): Promise<Candle[]> {
+  const [iv, n] = TF[tf]
+  const d = await jj<any>(
+    JD + '/v2/charts/' + m + '?interval=' + iv + '&to=' + Date.now() + '&candles=' + n + '&type=price&quote=usd',
+  )
+  return (d.candles || []).map((c: any) => [c.time, +c.open, +c.high, +c.low, +c.close, +(c.volume || 0)])
+}
+export type Tx = {
+  type: string
+  usdVolume?: number
+  usdPrice?: number
+  traderAddress?: string
+  timestamp?: string
+  txHash?: string
+  isMev?: boolean
+}
+export const trades = (m: string) =>
+  jj<any>(JD + '/v1/txs/' + m + '?dir=desc&limit=60').then((d) =>
+    ((d.txs || []) as Tx[]).filter((t) => !t.isMev && (t.usdVolume || 0) > 0),
+  )
+export type Derivs = {
+  f?: number
+  f7?: number
+  oi?: number
+  oi24?: number
+  nex?: number
+  mark?: number
+  px?: number
+  ml?: number
+  lq?: [number, number, number][]
+  ex?: { n: string; f: number | null; oi: number | null }[]
+  liq?: { below: number; above: number; top: [number, number, string, number][] }
+  none?: number
+}
+export const derivs = (m: string) => req<Derivs>('/coin/' + m + '/derivs')
+
+// paper account actions (war-room-bot src/sim.js)
+export type Pos2 = Pos & {
+  side?: number
+  lev?: number
+  liq?: number
+  tp?: number | null
+  sl?: number | null
+  oside?: string
+  lim?: number
+  name?: string
+  cash?: number
+  buys?: number
+  kids?: { s: string; sol: number; v: number | null }[]
+}
+export const simTrade = (b: {
+  m: string
+  sol: number
+  side: 'buy' | 'long' | 'short'
+  lev?: number
+  tp?: number | null
+  sl?: number | null
+}) => req<{ me: Paper }>('/sim/trade', { method: 'POST', auth: true, body: b })
+export const simOrder = (b: { m: string; sol: number; side: 'buy' | 'long' | 'short'; at: number; lev?: number }) =>
+  req<{ me: Paper }>('/sim/order', { method: 'POST', auth: true, body: b })
+export const simClose = (id: number, frac = 1) =>
+  req<{ me: Paper }>('/sim/close', { method: 'POST', auth: true, body: { id, frac } })
+export const simAdd = (id: number, sol: number, mode: 'size' | 'margin') =>
+  req<{ me: Paper }>('/sim/add', { method: 'POST', auth: true, body: { id, sol, mode } })
+export const simEdit = (id: number, tp: number | null, sl: number | null) =>
+  req<{ me: Paper }>('/sim/edit', { method: 'POST', auth: true, body: { id, tp, sl } })
+export const simBot = (sid: string, sol: number, per: number, max: number) =>
+  req<{ me: Paper }>('/sim/bot', { method: 'POST', auth: true, body: { sid, sol, per, max } })
+export type Strat = { id: string; rank: number; name: string; fam: string; pp: number; n: number; open: number }
+export const strats = () => req<{ list: Strat[]; lt: { n: number; put: number; got: number } | null }>('/sim/strats')
+export const ltBot = () => req<any>('/longtail/bot')
+// a leveraged position's liquidation price, as the server works it out (Jupiter Perps: 0.2% maintenance + the 0.06% close fee)
+export const liqPrice = (side: 1 | -1, entry: number, lev: number) => entry * (1 - side * (1 / lev - 0.0026))
+
+// ---------- the brain (terminal7.xyz/brain): app sign-ins count as Trader for the hackathon (live feed, 100 asks a day) ----------
+export type Finding = { k: 'bad' | 'warn' | 'ok' | 'info'; w: string; t: string }
+export type Answer = {
+  m?: string
+  s?: string
+  n?: string
+  i?: string
+  verdict?: string
+  say?: string
+  mc?: number
+  findings?: Finding[]
+  error?: string
+  asks?: { used: number; max: number }
+}
+export const ask = (q: string) => req<Answer>('/brain/ask?q=' + encodeURIComponent(q))
+export type BrainEv = { f: string; m: string; s: string; a: 's' | 'b' | 'x' | 'z'; i: string }
+export async function brainFeed(): Promise<{ ev: BrainEv[]; live: boolean }> {
+  const s = await getSession()
+  if (s) {
+    try {
+      const d = await req<any>('/brain/live')
+      return { ev: d.ev || [], live: true }
+    } catch {}
+  }
+  const d = await req<any>('/brain')
+  return { ev: d.ev || [], live: false }
+}
+export async function brainTop(win: '1h' | '4h' | '24h') {
+  const s = await getSession()
+  if (s) {
+    try {
+      return (await req<any>('/brain/live?top=' + win)).top || []
+    } catch {}
+  }
+  return (await req<any>('/brain?top=24h')).top || []
+}
+export const FAM: Record<string, [string, string]> = {
+  radar: ['Launch radar', '#4a7aff'],
+  holders: ['Holders', '#22d3ee'],
+  chart: ['Chart', '#a78bfa'],
+  scores: ['Scores', '#f5b342'],
+  kols: ['Known traders', '#f472b6'],
+  flow: ['Money flow', '#2dd4bf'],
+  rising: ['Rising', '#fb923c'],
+  combo: ['Combos', '#94a3b8'],
+}
+export const survival = () => req<any>('/survival')
+export const execution = (w: string) => req<any>('/execution/' + w)

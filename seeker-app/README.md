@@ -1,11 +1,14 @@
-# Terminal 7 on Seeker
+# Degen Terminal on Seeker
 
-**Paper trade Solana launches on your phone, see how long launches like them last, and see every fill graded against CoinGecko's price.**
+**A paper trading terminal for Solana on your phone: trade any coin with leverage, limits and bots, see how long launches like it last,
+and see every fill graded against CoinGecko's price.**
 
 A native Android app for the **Seeker Mobile** track of the CoinGecko x Superteam Long Tail hackathon, scaffolded with Solana Mobile's
-official CLI (`npx solana-mobile@latest create`, template `expo-web3js-minimal`) and built on from there.
+official CLI (`npx solana-mobile@latest create`, template `expo-web3js-minimal`). It is the mobile version of Terminal 7's Degen Emulator
+(terminal7.xyz/degen, built during the hackathon) with the four Long Tail tools inside it. Every screen is native React Native: no web views.
 
-> Download the APK: **[terminal7-seeker-1.0.0.apk](https://github.com/LinkMarine777/long-tail/raw/main/seeker-app/release/terminal7-seeker-1.0.0.apk)** (Android, signed with the debug key)
+> Download the APK: **[terminal7-seeker-1.1.0.apk](https://github.com/LinkMarine777/long-tail/raw/main/seeker-app/release/terminal7-seeker-1.1.0.apk)** (Android, signed with the debug key).
+> Already installed? The app checks for a newer version when it opens and offers it (see *Updates* below).
 
 <!-- screenshots: replace with phone captures -->
 | Launches | Coin | Paper wallet |
@@ -14,14 +17,27 @@ official CLI (`npx solana-mobile@latest create`, template `expo-web3js-minimal`)
 
 ## What it does
 
-- **Launches:** brand-new Solana launches (all, StonkFun, pump.fun, letsbonk, LaunchLab, Bags), each with the share of launches like it
-  that were still alive a week later.
-- **Coin:** price, market cap, pool and 24 h volume, and **Will it survive?**: how many launches like this one were still alive after
-  1, 3, 7, 14 and 30 days.
-- **Paper buy / sell:** a 100 SOL practice wallet. Buys fill at a real Jupiter quote; nothing is ever sent on chain and no funds move.
-- **Fills vs CoinGecko:** every buy's price is compared with CoinGecko's price at that moment, so you see what a real swap would have
-  cost you over the market.
-- **Leaderboard:** a weekly paper trading competition (top 3 win free days of Terminal 7's Trader plan).
+- **Markets:** trending coins per launchpad (StonkFun, pump.fun, letsbonk, LaunchLab, Bags), majors and stocks, and new launches from
+  Launch Scout, each with the share of launches like it still alive a week later. Search any coin.
+- **The coin terminal:** a candle chart (1m to 4h) with the price levels where leveraged traders get liquidated, price / market cap /
+  liquidity / holders / open interest / funding, live trades, and tabs:
+  - **Trade:** spot or leverage (2-50x, long or short), market or limit price, take profit / stop loss, the estimated liquidation price.
+  - **Brain:** a plain-words read of the coin (see below).
+  - **Leverage:** open interest, funding, what got liquidated in 24 h, who is at risk, by exchange.
+  - **Survive?:** out of launches that started like this one, how many were still alive after 1, 3, 7, 14 and 30 days.
+- **Portfolio:** a 100 SOL practice wallet with your open positions (close part or all, add size or margin, move take profit / stop loss,
+  cancel limit orders), closed trades and every fill graded against CoinGecko. Nothing is ever sent on chain and no funds move.
+- **Bots:** run the Long Tail Bot or one of Terminal 7's top 25 paper strategies (by results) on your paper wallet.
+- **Brain:** Top Signals (the coins most of Terminal 7's signal families agree on), the signals firing now, and Ask the brain about any coin.
+- **Long Tail:** the four hackathon tools: Launch Survival (each launchpad's 1-day and 7-day survival), Swap X-Ray (what any wallet's swaps
+  really cost against the market), Will It Survive? (any coin's odds), Launch Scout + the Long Tail Bot.
+- **Ranks:** the weekly paper trading competition (top 3 win free days of Terminal 7's Trader plan).
+
+**Built for the hackathon vs. used from Terminal 7:** the app, the Degen Emulator it mirrors and the four Long Tail tools were built during
+the hackathon. The brain's reads and the trading signals come from Terminal 7's existing data service, which the app calls like any API.
+
+**Everything unlocked:** during the hackathon (until Jan 1, 2027) anyone signed in through the app gets Terminal 7's paid trading
+features: the live signal feed, up to 100 brain reads a day and every bot.
 
 ## How Coingecko API is used
 
@@ -32,6 +48,7 @@ All CoinGecko calls run on Terminal 7's server (`api.terminal7.xyz`); the app ta
 | Launches | new pools per launchpad (`/onchain/pools/megafilter` sorted by creation; `/networks/solana/new_pools` without a key), then checkpoints at 1 h to 30 days (`/networks/solana/tokens/multi`: liquidity over all pools + 24 h volume) that make the survival odds |
 | Coin | price, market cap, logo, liquidity, 24 h volume (`/networks/solana/tokens/{address}`), its first pool (`tokens/{address}/pools`) and first trades (`pools/{pool}/trades/range`) to match it with launches like it |
 | Find | search (`/onchain/search/pools`) |
+| Long Tail | Launch Survival (the checkpoints above, per launchpad), Swap X-Ray (the wallet's swaps from `/networks/solana/wallets/{wallet}/trades`, each priced against the minute before it on the token's deepest pool: `tokens/multi?include=top_pools`, `/networks/solana/pools/{pool}/ohlcv/minute`), Will It Survive? (the odds above) |
 | Paper wallet | each buy graded against the token's CoinGecko price at the moment it filled (`/networks/solana/tokens/{address}`) |
 
 Every screen that shows CoinGecko data carries "Data provided by CoinGecko", linked to coingecko.com.
@@ -49,6 +66,11 @@ Every screen that shows CoinGecko data carries "Data provided by CoinGecko", lin
 
 **No API key is in this app or this repo.** The CoinGecko key lives in the server's secrets (`COINGECKO_API_KEY`). The only setting is
 the server address, in `.env.example`.
+
+## Updates
+
+The app reads `release/latest.json` in this repo when it opens. When its `versionCode` is higher than the installed one, a bar at the top
+offers the new APK. Every build is signed with the same key, so the new one installs over the old one and keeps your sign-in.
 
 ## Run it
 
