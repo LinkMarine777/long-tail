@@ -88,7 +88,7 @@ export function MenuSheet({
               justifyContent: 'center',
             }}
           >
-            <BrainMark size={16} c={C.onAc} />
+            <BrainMark size={16} c={C.onAc} mono />
           </View>,
           'The brain',
           'Top signals, signals firing now, ask about any coin',

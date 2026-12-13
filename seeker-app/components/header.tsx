@@ -91,7 +91,7 @@ export function Header({
             Search
           </T>
         </Pressable>
-        {round(C.ac, <BrainMark size={22} c={C.onAc} />, onBrain, 'Ask the brain')}
+        {round(C.pn2, <BrainMark size={24} />, onBrain, 'Ask the brain')}
         {round(session ? C.ac : C.pn2, <Ic n="wallet" size={19} c={session ? C.onAc : C.ac2} />, onWallet, 'Wallet')}
       </Row>
     </View>
