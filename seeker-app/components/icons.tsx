@@ -1,6 +1,6 @@
 // Our own icons, drawn here (no emoji, no icon font): the site's 24-px grid, 2-px lines, square-ish ends; plus the T7 mark,
 // the brain's mark and the four Long Tail logos (terminal/nav.js T7LT / T7SwapX, the same drawings).
-import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg'
+import Svg, { Circle, Defs, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg'
 import { View } from 'react-native'
 
 type P = { n: string; size?: number; c?: string; w?: number }
@@ -101,40 +101,32 @@ export function BrainMark({ size = 22, c, mono }: { size?: number; c?: string; m
 // the T7 mark: blue T7 with the amber bar under the 7
 // Our own gecko (top-down, heading right; viewBox 0 0 40 20), for the Long Tail edition. Not CoinGecko's mascot: an
 // original drawing in its colours. pose 'a' / 'b' = the two steps of its run (diagonal legs together).
-export function GeckoParts({ pose = 'a', c = '#2fa64a', tail = '#ffb020' }: { pose?: 'a' | 'b'; c?: string; tail?: string }) {
+export function GeckoParts({ pose = 'a', c = '#4bcc00', tail = '#f9d84a' }: { pose?: 'a' | 'b'; c?: string; tail?: string }) {
+  // our own gecko, seen from above, pointing right in a 40 x 20 box: flat and chunky, big round cartoon eyes,
+  // CoinGecko's green with the yellow as its tail (their colours only, never their mascot or logo)
   const A = pose === 'a'
-  const legs = [
-    A ? [27, 8, 29, 4.3, 31.4, 3.4] : [27, 8, 25.6, 4.4, 26.8, 2.7],
-    A ? [27, 12, 25.6, 15.6, 26.8, 17.3] : [27, 12, 29, 15.7, 31.4, 16.6],
-    A ? [18, 8.2, 16, 4.8, 16.4, 3] : [18, 8.2, 19.8, 4.6, 22.2, 3.8],
-    A ? [18, 11.8, 19.8, 15.4, 22.2, 16.2] : [18, 11.8, 16, 15.2, 16.4, 17],
-  ]
+  const legs: [number, number, number, number][] = A
+    ? [[26.5, 7.6, 30.4, 3.2], [26.5, 12.4, 23.6, 17], [18.5, 7.8, 15.6, 3.4], [18.5, 12.2, 21.8, 16.8]]
+    : [[26.5, 7.6, 23.6, 3], [26.5, 12.4, 30.4, 16.8], [18.5, 7.8, 21.8, 3.2], [18.5, 12.2, 15.6, 16.6]]
   return (
     <G>
-      <Path d="M0.6 10 C5 9.3 10 8.5 16.5 8.1 L16.5 11.9 C10 11.5 5 10.7 0.6 10Z" fill={tail} />
-      {legs.map((l, i) => (
+      <Path d="M0.6 10C5 9.6 10 8.9 16 7.8L16 12.2C10 11.1 5 10.4 0.6 10Z" fill={tail} />
+      {legs.map(([x0, y0, x1, y1], i) => (
         <G key={i}>
-          <Path
-            d={`M${l[0]} ${l[1]} L${l[2]} ${l[3]} L${l[4]} ${l[5]}`}
-            stroke={c}
-            strokeWidth={1.5}
-            fill="none"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          <Circle cx={l[4]} cy={l[5]} r={1} fill={c} />
+          <Path d={`M${x0} ${y0}L${x1} ${y1}`} stroke={c} strokeWidth={2.4} strokeLinecap="round" />
+          <Circle cx={x1} cy={y1} r={1.5} fill={c} />
         </G>
       ))}
-      <Ellipse cx={22.5} cy={10} rx={7.2} ry={3.1} fill={c} />
-      <Path d="M28 7.6 C31 6.6 35 7.2 37.4 10 C35 12.8 31 13.4 28 12.4Z" fill={c} />
-      <Circle cx={20} cy={10} r={0.9} fill="#a8e070" />
-      <Circle cx={23.5} cy={9.3} r={0.8} fill="#a8e070" />
-      <Circle cx={23.5} cy={10.9} r={0.7} fill="#a8e070" />
-      <Circle cx={33.4} cy={8.6} r={0.95} fill="#ffe36b" />
-      <Circle cx={33.4} cy={11.4} r={0.95} fill="#ffe36b" />
+      <Path d="M14.5 10C14.5 7 17.6 5.8 22 5.8C26.4 5.8 29 7 29.4 8.4V11.6C29 13 26.4 14.2 22 14.2C17.6 14.2 14.5 13 14.5 10Z" fill={c} />
+      <Path d="M27.4 6.6C29.6 4.6 34.4 4.4 37 6.6C39.4 8.6 39.4 11.4 37 13.4C34.4 15.6 29.6 15.4 27.4 13.4Z" fill={c} />
+      <Circle cx={33} cy={6.1} r={2.5} fill="#fff" />
+      <Circle cx={33} cy={13.9} r={2.5} fill="#fff" />
+      <Circle cx={33.9} cy={6} r={1.35} fill="#111" />
+      <Circle cx={33.9} cy={14} r={1.35} fill="#111" />
     </G>
   )
 }
+
 export function Gecko({ w = 80, pose = 'a' }: { w?: number; pose?: 'a' | 'b' }) {
   return (
     <Svg width={w} height={w / 2} viewBox="0 0 40 20">
@@ -160,7 +152,7 @@ export function T7Mark({ h = 30, dark = true, gecko = true }: { h?: number; dark
         <Path d="M29 4h27v7L42 38h-9.5l13-26H29z" fill={`url(#${id})`} />
         {gecko ? (
           <G transform="translate(43 29.6) scale(0.64)">
-            <GeckoParts c={dark ? '#2fa64a' : '#23803a'} />
+            <GeckoParts c={dark ? '#4bcc00' : '#3a9e00'} tail={dark ? '#f9d84a' : '#d99a00'} />
           </G>
         ) : null}
       </Svg>

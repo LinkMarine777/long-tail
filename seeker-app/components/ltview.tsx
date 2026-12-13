@@ -1,14 +1,14 @@
 // The four Long Tail tools (CoinGecko x Superteam Long Tail hackathon), each opening with its logo like terminal7.xyz's Long Tail
 // pages: Launch survival, Swap X-Ray, Will it survive?, Scout + the Long Tail Bot. All on CoinGecko's on-chain data.
-import { useQuery } from '@tanstack/react-query'
+import { useQueries, useQuery } from '@tanstack/react-query'
 import { createContext, useContext, useEffect, useState } from 'react'
-import { Linking, Pressable, TextInput, View } from 'react-native'
+import { Linking, Pressable, ScrollView, TextInput, View } from 'react-native'
 import { C, F } from '@/constants/theme'
-import { Odds } from '@/components/dock'
 import { Ic, LT_TOOLS, LTK, LTLogo } from '@/components/icons'
 import { Activity, Btn, CgCredit, Chips, Dim, Err, H, KV, Logo, Panel, Row, T, upDn } from '@/components/ui'
 import { useSession } from '@/features/session'
-import { execution, findCoins, launches, ltBot, survival } from '@/utils/api'
+import { coin, execution, findCoins, launches, ltBot, survival, trending } from '@/utils/api'
+import { grade, GK, KnownTraders, MiniGauge, Pop, Race, Radar, ScanBars, TailGauge } from '@/components/ltfun'
 import { ago, pct, usd } from '@/utils/fmt'
 
 // back to the terminal (optionally on a coin), set by the terminal screen
@@ -71,62 +71,56 @@ export function LTView({ k }: { k: LTK }) {
 
 function Survival() {
   const q = useQuery({ queryKey: ['survival'], queryFn: survival, refetchInterval: 600000 })
+  const [day, setDay] = useState<'1' | '7'>('7')
   const d = q.data
   const ck: number[] = d?.ck || []
-  const at = (L: any, day: number) => {
-    const r = L?.k?.[String(ck.indexOf(day))]
+  const at = (L: any, dd: number) => {
+    const r = L?.k?.[String(ck.indexOf(dd))]
     return r && r[0] >= 20 ? (100 * r[1]) / r[0] : null
   }
+  const COL = [GK, '#ff8fa3', '#ffb84a', '#6fd0c0', '#5b86ff', '#c08bff', '#9aa6c4']
   const rows = (d?.lps || [])
-    .filter((l: any) => l.live?.n >= 50)
-    .sort((a: any, b: any) => (at(b.live, 1) ?? -1) - (at(a.live, 1) ?? -1))
+    .filter((l: any) => l.live?.n >= 50 && at(l.live, +day) != null)
+    .map((l: any) => ({ k: l.id, name: l.name, p: at(l.live, +day) as number, n: l.live.n }))
+    .sort((x: any, y: any) => y.p - x.p)
+    .slice(0, 7)
+    .map((r: any, i: number) => ({ ...r, c: COL[i] }))
   return (
-    <Panel>
-      <H>Still alive after 1 day and 7 days</H>
-      <Dim size={13}>
-        Every launch we followed, per launchpad. Alive = {usd(d?.liqMin)}+ in its pools and {usd(d?.volMin)}+ traded a
-        day.
-      </Dim>
-      <Err e={q.error} />
-      {q.isLoading && <Activity />}
-      {rows.map((l: any) => (
-        <View key={l.id} style={{ gap: 5, borderTopWidth: 1, borderTopColor: C.ln, paddingTop: 10 }}>
-          <Row style={{ justifyContent: 'space-between' }}>
-            <T w="b" size={14.5}>
-              {l.name}
-            </T>
-            <Dim size={12}>{l.live.n.toLocaleString()} launches</Dim>
-          </Row>
-          {(
-            [
-              ['1 day', at(l.live, 1)],
-              ['7 days', at(l.live, 7)],
-            ] as [string, number | null][]
-          ).map(([kk, v]) => (
-            <Row key={kk} gap={8}>
-              <T size={12} c={C.dim} style={{ width: 48 }}>
-                {kk}
-              </T>
-              <View style={{ flex: 1, height: 9, borderRadius: 5, backgroundColor: C.pn3, overflow: 'hidden' }}>
-                <View
-                  style={{
-                    width: ((v == null ? 0 : Math.max(1, Math.min(100, v * 3))) + '%') as any,
-                    height: 9,
-                    backgroundColor: v == null ? C.pn3 : v >= 10 ? C.gn : v >= 3 ? C.am : C.rd,
-                  }}
-                />
-              </View>
-              <T w="s" size={12.5} style={{ width: 52, textAlign: 'right' }}>
-                {v == null ? '—' : v.toFixed(1) + '%'}
-              </T>
-            </Row>
-          ))}
-        </View>
-      ))}
-      <Dim size={11.5}>
-        Bars drawn at 3x (most launches are gone within a day). The full study: terminal7.xyz/survival
-      </Dim>
-    </Panel>
+    <View style={{ gap: 14 }}>
+      <Panel>
+        <Row style={{ justifyContent: 'space-between' }}>
+          <View style={{ flex: 1 }}>
+            <H>The day {day} race</H>
+            <Dim size={12.5}>Share of each launchpad’s launches still alive {day === '1' ? 'a day' : 'a week'} later</Dim>
+          </View>
+          <Chips
+            items={[
+              ['1', 'Day 1'],
+              ['7', 'Day 7'],
+            ]}
+            on={day}
+            set={setDay}
+          />
+        </Row>
+        <Err e={q.error} />
+        {q.isLoading && <Activity />}
+        {!!rows.length && <Race key={day} rows={rows} />}
+        {!!rows.length && (
+          <Dim size={11.5}>
+            {rows[0].name} leads: {rows[0].p.toFixed(1)}% of {rows[0].n.toLocaleString()} launches. Alive = {usd(d?.liqMin)}+ in its
+            pools and {usd(d?.volMin)}+ traded a day.
+          </Dim>
+        )}
+      </Panel>
+      <Pressable onPress={() => Linking.openURL('https://terminal7.xyz/survival/')}>
+        <Row gap={6} style={{ justifyContent: 'center' }}>
+          <T size={13.5} c={C.ac2}>
+            The full study, every checkpoint
+          </T>
+          <Ic n="out" size={14} c={C.ac2} />
+        </Row>
+      </Pressable>
+    </View>
   )
 }
 
@@ -143,8 +137,42 @@ function XRay() {
   const d = q.data,
     S = d?.sum
   const working = !!run && !q.error && d?.status !== 'done' && d?.status !== 'error'
+  const [who, setWho] = useState<string | null>(null)
+  const g = grade(S?.pct)
+  const go = (x: string, n?: string) => {
+    setW(x)
+    setWho(n || null)
+    setRun(x)
+  }
   return (
     <View style={{ gap: 14 }}>
+      <Panel>
+        <H>Known traders</H>
+        <Dim size={12.5}>Tap one to see what their swaps really cost.</Dim>
+        <KnownTraders on={run} onPick={go} />
+      </Panel>
+      {!!run && (
+        <Panel>
+          <Row style={{ justifyContent: 'space-between' }}>
+            <View style={{ flex: 1 }}>
+              <T w="b" size={15} numberOfLines={1}>
+                {who || run.slice(0, 4) + '…' + run.slice(-4)}
+              </T>
+              <Dim size={12}>Every swap vs the market the minute before (CoinGecko)</Dim>
+            </View>
+            {g && !working && (
+              <Pop>
+                <View style={{ width: 54, height: 54, borderRadius: 16, backgroundColor: C.pn2, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: g[1] }}>
+                  <T w="b" size={28} c={g[1]}>
+                    {g[0]}
+                  </T>
+                </View>
+              </Pop>
+            )}
+          </Row>
+          <ScanBars cost={(d?.swaps || []).map((o: any) => (o.pct == null ? null : o.pct))} working={working} />
+        </Panel>
+      )}
       <Panel>
         <H>Check a wallet</H>
         <Dim size={13}>
@@ -163,7 +191,7 @@ function XRay() {
         <Btn
           title={working ? 'Reading its swaps…' : 'Check its swaps'}
           busy={working}
-          onPress={() => w.trim() && setRun(w.trim())}
+          onPress={() => w.trim() && go(w.trim())}
         />
         <Err e={q.error} />
         {working && d && (
@@ -217,34 +245,56 @@ function XRay() {
   )
 }
 
+// the coin's next checkpoint it hasn't reached yet (a 5 hour old coin: day 1), else its last
+const nextOdds = (c?: { age?: number; odds?: { d: number; p: number; n: number; basis: string }[] }) => {
+  const o = c?.odds || []
+  return o.find((x) => x.d > (c?.age || 0)) || o[o.length - 1]
+}
+const verdict = (p: number) =>
+  p >= 30 ? ['LIKELY TO MAKE IT', C.gn] : p >= 10 ? ['COIN FLIP AT BEST', C.am] : ['LONG SHOT', C.rd]
+
 function Survive() {
+  const nav = useContext(LTNav)
   const [t, setT] = useState(''),
     [q, setQ] = useState(''),
-    [m, setM] = useState<string | null>(null)
+    [m, setM] = useState<string | null>(null),
+    [lp, setLp] = useState('stonkfun')
   useEffect(() => {
     const h = setTimeout(() => setQ(t.trim()), 350)
     return () => clearTimeout(h)
   }, [t])
-  const r = useQuery({ queryKey: ['find', q], queryFn: () => findCoins(q), enabled: q.length >= 2 && !m })
+  const r = useQuery({ queryKey: ['find', q], queryFn: () => findCoins(q), enabled: q.length >= 2 })
+  const tr = useQuery({ queryKey: ['ltTrend', lp], queryFn: () => trending(lp), staleTime: 120000 })
+  const top = (tr.data || []).slice(0, 8)
+  const oq = useQueries({ queries: top.map((a) => ({ queryKey: ['coin', a.id], queryFn: () => coin(a.id), staleTime: 300000 })) })
+  const pick = m || top[0]?.id || null
+  const hq = useQuery({ queryKey: ['coin', pick], queryFn: () => coin(pick!), enabled: !!pick, staleTime: 300000 })
+  const c = hq.data,
+    o = nextOdds(c),
+    v = o ? verdict(o.p) : null
+  const signs: string[] = ((c?.signs as any) || []).map((x: any) => (typeof x === 'string' ? x : x.t)).slice(0, 3)
   return (
     <View style={{ gap: 14 }}>
-      <Panel>
-        <H>Pick a coin</H>
-        <TextInput
-          value={t}
-          onChangeText={(x) => {
-            setT(x)
-            setM(null)
-          }}
-          placeholder="$TICKER, name or address"
-          placeholderTextColor={C.dim}
-          autoCapitalize="none"
-          autoCorrect={false}
-          style={inp()}
-        />
-        {!m &&
-          (r.data || []).slice(0, 6).map((a) => (
-            <Pressable key={a.id} onPress={() => setM(a.id)}>
+      <TextInput
+        value={t}
+        onChangeText={setT}
+        placeholder="Search a coin, $TICKER or address"
+        placeholderTextColor={C.dim}
+        autoCapitalize="none"
+        autoCorrect={false}
+        style={inp()}
+      />
+      {q.length >= 2 && (
+        <Panel>
+          {(r.data || []).slice(0, 6).map((a) => (
+            <Pressable
+              key={a.id}
+              onPress={() => {
+                setM(a.id)
+                setT('')
+                setQ('')
+              }}
+            >
               <Row style={{ paddingVertical: 4 }}>
                 <Logo uri={a.icon} size={28} fallback={a.symbol} />
                 <T w="s" size={14.5} style={{ flex: 1 }} numberOfLines={1}>
@@ -257,8 +307,114 @@ function Survive() {
               </Row>
             </Pressable>
           ))}
+        </Panel>
+      )}
+      <Panel>
+        {!c ? (
+          <Activity />
+        ) : (
+          <View style={{ gap: 10 }}>
+            <Row>
+              <Logo uri={c.i} size={30} fallback={c.s} />
+              <View style={{ flex: 1 }}>
+                <T w="b" size={16}>
+                  ${c.s}
+                </T>
+                <Dim size={12}>
+                  {c.lpName || 'Solana'} · {c.age != null ? (c.age < 1 ? Math.round(c.age * 24) + 'h' : Math.round(c.age) + 'd') + ' old' : ''}
+                  {c.mc ? ' · MC ' + usd(c.mc) : ''}
+                </Dim>
+              </View>
+              <Btn title="Open" size="s" kind="sec" onPress={() => nav.open(c.m)} />
+            </Row>
+            {o ? (
+              <>
+                <TailGauge key={c.m} p={o.p} label={'still alive on day ' + o.d} />
+                {v && (
+                  <Pop delay={700} style={{ alignSelf: 'center' }}>
+                    <View style={{ paddingHorizontal: 14, paddingVertical: 6, borderRadius: 14, backgroundColor: C.pn2, borderWidth: 1, borderColor: v[1] }}>
+                      <T w="b" size={12} c={v[1]} style={{ letterSpacing: 0.6 }}>
+                        {v[0]}
+                      </T>
+                    </View>
+                  </Pop>
+                )}
+                <Dim size={11.5} style={{ textAlign: 'center' }}>
+                  From {o.n.toLocaleString()} launches like it ({o.basis})
+                </Dim>
+              </>
+            ) : (
+              <Dim size={13}>Not enough launches like it to give odds yet.</Dim>
+            )}
+            {!!c.now && (
+              <Row gap={8} style={{ flexWrap: 'wrap' }}>
+                <Tag c={c.now.alive ? C.gn : C.rd} t={c.now.alive ? 'Alive now' : 'Not alive now'} />
+                <Tag c={C.dim} t={'pool ' + usd(c.now.liq)} />
+                <Tag c={C.dim} t={usd(c.now.vol) + ' traded 24h'} />
+                {signs.map((x) => (
+                  <Tag key={x} c={C.am} t={x} />
+                ))}
+              </Row>
+            )}
+          </View>
+        )}
       </Panel>
-      {m && <Odds m={m} />}
+      <Row style={{ justifyContent: 'space-between' }}>
+        <H>Trending · will they survive?</H>
+      </Row>
+      <Chips
+        items={[
+          ['stonkfun', 'StonkFun'],
+          ['', 'All'],
+          ['pump.fun', 'pump.fun'],
+          ['raydium-launchlab', 'LaunchLab'],
+          ['bags.fun', 'Bags'],
+        ]}
+        on={lp}
+        set={(x) => {
+          setLp(x)
+          setM(null)
+        }}
+      />
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+        {top.map((a, i) => {
+          const oc = nextOdds(oq[i]?.data)
+          return (
+            <Pop key={a.id} delay={i * 60}>
+              <Pressable
+                onPress={() => setM(a.id)}
+                style={({ pressed }) => ({
+                  width: 104,
+                  padding: 10,
+                  gap: 4,
+                  alignItems: 'center',
+                  borderRadius: 16,
+                  backgroundColor: C.pn,
+                  borderWidth: pick === a.id ? 2 : 1,
+                  borderColor: pick === a.id ? GK : C.ln2,
+                  transform: [{ scale: pressed ? 0.96 : 1 }],
+                })}
+              >
+                {oc ? <MiniGauge p={oc.p} /> : <View style={{ height: 44, justifyContent: 'center' }}><Activity /></View>}
+                <T w="b" size={13} numberOfLines={1}>
+                  ${a.symbol}
+                </T>
+                <Dim size={10.5}>{oc ? 'day ' + oc.d : ' '}</Dim>
+              </Pressable>
+            </Pop>
+          )
+        })}
+      </ScrollView>
+    </View>
+  )
+}
+
+function Tag({ t, c }: { t: string; c: string }) {
+  return (
+    <View style={{ paddingHorizontal: 9, paddingVertical: 4, borderRadius: 10, backgroundColor: C.pn2 }}>
+      <T size={11.5} w="s" c={c} numberOfLines={1}>
+        {t}
+      </T>
     </View>
   )
 }
@@ -302,6 +458,26 @@ function Scout() {
             )}
           </Row>
         )}
+        {!!g?.trades?.[0] && (
+          <Pop delay={300}>
+            <Pressable onPress={() => nav.open(g.trades[0].m)}>
+              <Row style={{ padding: 10, borderRadius: 14, backgroundColor: C.pn2, borderWidth: 1, borderColor: C.ln2 }}>
+                <Logo uri={g.trades[0].i} size={30} fallback={g.trades[0].s} />
+                <View style={{ flex: 1 }}>
+                  <Dim size={11}>LATEST BUY · {ago(g.trades[0].at)} ago</Dim>
+                  <T w="b" size={14}>
+                    ${g.trades[0].s} · odds {g.trades[0].own ?? '–'}% vs {g.trades[0].base ?? '–'}%
+                  </T>
+                </View>
+                {g.trades[0].x != null && (
+                  <T w="b" size={14} c={g.trades[0].x >= 1 ? C.gn : C.rd}>
+                    {g.trades[0].x.toFixed(2)}x
+                  </T>
+                )}
+              </Row>
+            </Pressable>
+          </Pop>
+        )}
         <Btn title="Run it on my paper wallet" onPress={() => nav.open()} />
         <Dim size={11.5}>In the terminal: BUY · Bots · Long Tail Bot.</Dim>
       </Panel>
@@ -323,6 +499,9 @@ function Scout() {
           set={setLp}
         />
         {nl.isLoading && <Activity />}
+        {!!nl.data?.length && (
+          <Radar key={lp} blips={nl.data.slice(0, 6).map((x) => ({ m: x.m, s: x.s, p: x.alive7?.p ?? null }))} onPick={(mm) => nav.open(mm)} />
+        )}
         {(nl.data || []).slice(0, 25).map((x) => (
           <Pressable key={x.m} onPress={() => nav.open(x.m)}>
             <Row style={{ borderTopWidth: 1, borderTopColor: C.ln, paddingTop: 9 }}>
