@@ -144,13 +144,14 @@ export function MiniGauge({ p, size = 64 }: { p: number; size?: number }) {
 // ringed by its odds of lasting a week); a faint sweep keeps turning behind it
 export type Blip = { m: string; s: string; p: number | null; i?: string }
 export function Radar({ blips, size = 300, onPick }: { blips: Blip[]; size?: number; onPick: (m: string) => void }) {
-  const [spin] = useState(() => new Animated.Value(0))
   const [t] = useState(() => new Animated.Value(0))
   const [found, setFound] = useState(still ? 99 : 0)
   const H = size * 0.78,
     cx = size / 2,
     cy = H / 2,
-    R = H * 0.47
+    R = H * 0.47,
+    RX = R * 1.25
+  const LAP = 5600
   // spots spread round the rings (a fixed pattern, so a launch never jumps when the list refreshes)
   const spots = [
     [0.62, -2.2],
@@ -161,102 +162,100 @@ export function Radar({ blips, size = 300, onPick }: { blips: Blip[]; size?: num
     [0.8, -1.45],
   ]
   const bs = blips.slice(0, spots.length)
-  const pos = bs.map((_, i) => [cx + Math.cos(spots[i][1]) * R * spots[i][0] * 1.25, cy + Math.sin(spots[i][1]) * R * spots[i][0]] as [number, number])
-  // the route: the middle, then each launch (stopping just short of it), back to the middle
-  const n = pos.length
-  const route = useMemo(() => {
-    const pts: [number, number][] = [[cx, cy]]
-    pos.forEach(([x, y]) => {
-      const [px, py] = pts[pts.length - 1]
-      const dx = x - px,
-        dy = y - py,
-        l = Math.hypot(dx, dy) || 1
-      pts.push([x - (dx / l) * 26, y - (dy / l) * 26])
-    })
-    pts.push([cx, cy])
-    const MOVE = 900,
-      STOP = 650
-    const ins: number[] = [],
+  const pos = bs.map((_, i) => [cx + Math.cos(spots[i][1]) * RX * spots[i][0], cy + Math.sin(spots[i][1]) * R * spots[i][0]] as [number, number])
+  // where the beam reaches each launch, as a share of the lap (the lap starts pointing right, going clockwise)
+  const at = bs.map((_, i) => (((spots[i][1] % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) / (2 * Math.PI))
+  // the gecko runs round the outer ring, nose first, with the beam
+  const path = useMemo(() => {
+    const N = 96,
+      ins: number[] = [],
       xs: number[] = [],
       ys: number[] = [],
-      rs: string[] = []
-    const total = (pts.length - 1) * (MOVE + STOP)
-    let tt = 0,
-      ang = 0
-    const at = (x: number, y: number, a: number) => {
-      ins.push(tt / total)
-      xs.push(x)
-      ys.push(y)
-      rs.push(a + 'deg')
+      rs: string[] = [],
+      bs2: string[] = []
+    for (let k = 0; k <= N; k++) {
+      const q = k / N,
+        th = q * 2 * Math.PI
+      ins.push(q)
+      xs.push(cx + RX * 0.93 * Math.cos(th))
+      ys.push(cy + R * 0.93 * Math.sin(th))
+      // heading = the tangent of the ellipse; kept continuous (no jump at a full turn)
+      const hd = (Math.atan2(R * Math.cos(th), -RX * Math.sin(th)) * 180) / Math.PI
+      const base = q * 360 + 90
+      let h = hd
+      while (h - base > 180) h -= 360
+      while (h - base < -180) h += 360
+      rs.push(h + 'deg')
+      bs2.push(q * 360 + 'deg')
     }
-    at(pts[0][0], pts[0][1], 0)
-    for (let k = 1; k < pts.length; k++) {
-      const [x0, y0] = pts[k - 1],
-        [x1, y1] = pts[k]
-      let a2 = (Math.atan2(y1 - y0, x1 - x0) * 180) / Math.PI
-      while (a2 - ang > 180) a2 -= 360
-      while (a2 - ang < -180) a2 += 360
-      // set off (eased), turning towards the next launch over the first part of the run, then stop
-      const a0 = ang
-      for (let j = 1; j <= 10; j++) {
-        const q = j / 10,
-          e = q < 0.5 ? 2 * q * q : 1 - (-2 * q + 2) ** 2 / 2,
-          tq = Math.min(1, q / 0.35),
-          te = 1 - (1 - tq) ** 2
-        tt += MOVE / 10
-        at(x0 + (x1 - x0) * e, y0 + (y1 - y0) * e, a0 + (a2 - a0) * te)
-      }
-      ang = a2
-      tt += STOP
-      at(x1, y1, a2)
-    }
-    return { ins, xs, ys, rs, total, arrive: pts.slice(1, -1).map((_, k) => ((k + 1) * (MOVE + STOP) - STOP) / total) }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [n, size])
+    return { ins, xs, ys, rs, bs: bs2 }
+  }, [cx, cy, R, RX])
   useEffect(() => {
     if (still) return
-    const l = Animated.loop(Animated.timing(spin, { toValue: 1, duration: 4200, easing: Easing.linear, useNativeDriver: true }))
-    l.start()
-    const g = Animated.loop(Animated.timing(t, { toValue: 1, duration: route.total, easing: Easing.linear, useNativeDriver: true }))
     t.setValue(0)
-    g.start()
-    // the first round finds them one by one
-    const timers = route.arrive.map((f, k) => setTimeout(() => setFound((v) => Math.max(v, k + 1)), f * route.total))
+    const l = Animated.loop(Animated.timing(t, { toValue: 1, duration: LAP, easing: Easing.linear, useNativeDriver: true }))
+    l.start()
+    // the first lap finds them one by one, as the beam passes each
+    const timers = at.map((f, k) => setTimeout(() => setFound((v) => Math.max(v, k + 1)), f * LAP))
     return () => {
       l.stop()
-      g.stop()
       timers.forEach(clearTimeout)
     }
-  }, [spin, t, route])
-  const rot = spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] })
-  const gx = t.interpolate({ inputRange: route.ins, outputRange: route.xs })
-  const gy = t.interpolate({ inputRange: route.ins, outputRange: route.ys })
-  const gr = t.interpolate({ inputRange: route.ins, outputRange: route.rs })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [t, bs.length])
+  const gx = t.interpolate({ inputRange: path.ins, outputRange: path.xs })
+  const gy = t.interpolate({ inputRange: path.ins, outputRange: path.ys })
+  const gr = t.interpolate({ inputRange: path.ins, outputRange: path.rs })
+  const br = t.interpolate({ inputRange: path.ins, outputRange: path.bs })
+  // the beam: a wedge that fades out behind its leading edge (drawn in a circle, squashed to the rings' shape)
+  const S = RX,
+    TR = 80,
+    SL = 16
+  const wedge = (d0: number, d1: number) => {
+    const a0 = (d0 * Math.PI) / 180,
+      a1 = (d1 * Math.PI) / 180
+    return `M${S} ${S}L${S + S * Math.cos(a0)} ${S + S * Math.sin(a0)}A${S} ${S} 0 0 1 ${S + S * Math.cos(a1)} ${S + S * Math.sin(a1)}Z`
+  }
+  // the launches the beam has found, in the order it found them
+  const order = bs.map((_, i) => i).sort((p, q) => at[p] - at[q])
+  const shown = new Set(order.slice(0, found))
   return (
     <View style={{ width: size, height: H, alignSelf: 'center' }}>
       <Svg width={size} height={H} style={{ position: 'absolute' }}>
         {[0.36, 0.68, 1].map((r) => (
           <Path
             key={r}
-            d={`M${cx - R * r * 1.25} ${cy}A${R * r * 1.25} ${R * r} 0 1 0 ${cx + R * r * 1.25} ${cy}A${R * r * 1.25} ${R * r} 0 1 0 ${cx - R * r * 1.25} ${cy}`}
+            d={`M${cx - RX * r} ${cy}A${RX * r} ${R * r} 0 1 0 ${cx + RX * r} ${cy}A${RX * r} ${R * r} 0 1 0 ${cx - RX * r} ${cy}`}
             stroke={C.ln2}
             fill="none"
           />
         ))}
-        <Circle cx={cx} cy={cy} r={3} fill={C.art.gecko} opacity={0.5} />
+        <Path d={`M${cx - RX} ${cy}L${cx + RX} ${cy}M${cx} ${cy - R}L${cx} ${cy + R}`} stroke={C.ln} strokeWidth={1} />
+        <Circle cx={cx} cy={cy} r={3} fill={C.art.gecko} opacity={0.6} />
       </Svg>
-      <Animated.View style={{ position: 'absolute', left: cx - R * 1.25, top: cy - R * 1.25, width: R * 2.5, height: R * 2.5, transform: [{ scaleY: 0.8 }, { rotate: rot }] }}>
-        <Svg width={R * 2.5} height={R * 2.5}>
-          <Path d={`M${R * 1.25} ${R * 1.25}L${R * 2.5} ${R * 1.25}A${R * 1.25} ${R * 1.25} 0 0 0 ${R * 1.25 + R * 1.25 * 0.87} ${R * 1.25 - R * 1.25 * 0.5}Z`} fill={C.art.gecko} opacity={0.1} />
-        </Svg>
-      </Animated.View>
+      {!still && (
+        <Animated.View
+          pointerEvents="none"
+          style={{ position: 'absolute', left: cx - S, top: cy - S, width: S * 2, height: S * 2, transform: [{ scaleY: R / RX }, { rotate: br }] }}
+        >
+          <Svg width={S * 2} height={S * 2}>
+            {Array.from({ length: SL }, (_, k) => (
+              <Path key={k} d={wedge(-TR + (TR * k) / SL, -TR + (TR * (k + 1)) / SL + 0.6)} fill={C.art.gecko} opacity={0.015 + (0.2 * (k + 1)) / SL} />
+            ))}
+            <Path d={`M${S} ${S}L${S * 2} ${S}`} stroke={C.art.gecko} strokeWidth={2} opacity={0.75} />
+          </Svg>
+        </Animated.View>
+      )}
       {bs.map((b, i) => {
         const [x, y] = pos[i]
         const ring = b.p == null ? C.ln2 : oddsCol(b.p)
-        // a ping each time the gecko reaches it
-        const a0 = route.arrive[i]
-        const ping = t.interpolate({ inputRange: [0, Math.max(0, a0 - 0.001), a0, Math.min(1, a0 + 0.06), 1], outputRange: [0, 0, 1, 0, 0] })
-        return i < found ? (
+        // a ping each time the beam passes it
+        const a0 = at[i]
+        const ping = t.interpolate({
+          inputRange: a0 > 0.94 ? [0, 0.001, Math.max(0.002, a0 - 0.001), a0, 1] : [0, Math.max(0.0001, a0 - 0.001), a0, a0 + 0.05, 1],
+          outputRange: a0 > 0.94 ? [0, 0, 0, 1, 0.6] : [0, 0, 1, 0, 0],
+        })
+        return shown.has(i) ? (
           <Pop key={b.m} style={{ position: 'absolute', left: x - 36, top: y - 17, width: 72, alignItems: 'center' }}>
             <Pressable onPress={() => onPick(b.m)} style={{ alignItems: 'center' }} hitSlop={6}>
               <View style={{ width: 34, height: 34 }}>
@@ -292,7 +291,7 @@ export function Radar({ blips, size = 300, onPick }: { blips: Blip[]; size?: num
       })}
       <Animated.View
         pointerEvents="none"
-        style={{ position: 'absolute', left: -15, top: -7.5, transform: [{ translateX: still ? cx : gx }, { translateY: still ? cy : gy }, { rotate: still ? '-90deg' : gr }] }}
+        style={{ position: 'absolute', left: -15, top: -7.5, transform: [{ translateX: still ? cx + RX * 0.93 : gx }, { translateY: still ? cy : gy }, { rotate: still ? '90deg' : gr }] }}
       >
         <Trot w={30} ms={200} />
       </Animated.View>
