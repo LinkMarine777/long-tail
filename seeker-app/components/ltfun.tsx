@@ -165,48 +165,83 @@ export function Radar({ blips, size = 300, onPick }: { blips: Blip[]; size?: num
   const pos = bs.map((_, i) => [cx + Math.cos(spots[i][1]) * RX * spots[i][0], cy + Math.sin(spots[i][1]) * R * spots[i][0]] as [number, number])
   // where the beam reaches each launch, as a share of the lap (the lap starts pointing right, going clockwise)
   const at = bs.map((_, i) => (((spots[i][1] % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)) / (2 * Math.PI))
-  // the gecko runs round the outer ring, nose first, with the beam
-  const path = useMemo(() => {
-    const N = 96,
-      ins: number[] = [],
+  // the launches in the order the beam finds them; the gecko runs from the middle to each in turn and back
+  const order = bs.map((_, i) => i).sort((p, q) => at[p] - at[q])
+  const route = useMemo(() => {
+    const pts: [number, number][] = [[cx, cy]]
+    order.forEach((i) => {
+      const [x, y] = pos[i]
+      const [px, py] = pts[pts.length - 1]
+      const dx = x - px,
+        dy = y - py,
+        l = Math.hypot(dx, dy) || 1
+      pts.push([x - (dx / l) * 26, y - (dy / l) * 26])
+    })
+    pts.push([cx, cy])
+    const MOVE = 900,
+      STOP = 650
+    const ins: number[] = [],
       xs: number[] = [],
       ys: number[] = [],
-      rs: string[] = [],
-      bs2: string[] = []
-    for (let k = 0; k <= N; k++) {
-      const q = k / N,
-        th = q * 2 * Math.PI
-      ins.push(q)
-      xs.push(cx + RX * 0.93 * Math.cos(th))
-      ys.push(cy + R * 0.93 * Math.sin(th))
-      // heading = the tangent of the ellipse; kept continuous (no jump at a full turn)
-      const hd = (Math.atan2(R * Math.cos(th), -RX * Math.sin(th)) * 180) / Math.PI
-      const base = q * 360 + 90
-      let h = hd
-      while (h - base > 180) h -= 360
-      while (h - base < -180) h += 360
-      rs.push(h + 'deg')
-      bs2.push(q * 360 + 'deg')
+      rs: string[] = []
+    const total = (pts.length - 1) * (MOVE + STOP)
+    let tt = 0,
+      ang = 0
+    const put = (x: number, y: number, a: number) => {
+      ins.push(tt / total)
+      xs.push(x)
+      ys.push(y)
+      rs.push(a + 'deg')
     }
-    return { ins, xs, ys, rs, bs: bs2 }
-  }, [cx, cy, R, RX])
+    put(pts[0][0], pts[0][1], 0)
+    for (let k = 1; k < pts.length; k++) {
+      const [x0, y0] = pts[k - 1],
+        [x1, y1] = pts[k]
+      let a2 = (Math.atan2(y1 - y0, x1 - x0) * 180) / Math.PI
+      while (a2 - ang > 180) a2 -= 360
+      while (a2 - ang < -180) a2 += 360
+      // set off (eased), turning towards the next launch over the first part of the run, then stop
+      const a0 = ang
+      for (let j = 1; j <= 10; j++) {
+        const q = j / 10,
+          e = q < 0.5 ? 2 * q * q : 1 - (-2 * q + 2) ** 2 / 2,
+          tq = Math.min(1, q / 0.35),
+          te = 1 - (1 - tq) ** 2
+        tt += MOVE / 10
+        put(x0 + (x1 - x0) * e, y0 + (y1 - y0) * e, a0 + (a2 - a0) * te)
+      }
+      ang = a2
+      tt += STOP
+      put(x1, y1, a2)
+    }
+    // when the gecko reaches each launch (by launch index)
+    const arrive: number[] = []
+    order.forEach((i, k) => (arrive[i] = ((k + 1) * (MOVE + STOP) - STOP) / total))
+    return { ins, xs, ys, rs, total, arrive }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bs.length, size])
+  const [g] = useState(() => new Animated.Value(0))
   useEffect(() => {
     if (still) return
     t.setValue(0)
     const l = Animated.loop(Animated.timing(t, { toValue: 1, duration: LAP, easing: Easing.linear, useNativeDriver: true }))
     l.start()
+    g.setValue(0)
+    const r = Animated.loop(Animated.timing(g, { toValue: 1, duration: route.total, easing: Easing.linear, useNativeDriver: true }))
+    r.start()
     // the first lap finds them one by one, as the beam passes each
     const timers = at.map((f, k) => setTimeout(() => setFound((v) => Math.max(v, k + 1)), f * LAP))
     return () => {
       l.stop()
+      r.stop()
       timers.forEach(clearTimeout)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [t, bs.length])
-  const gx = t.interpolate({ inputRange: path.ins, outputRange: path.xs })
-  const gy = t.interpolate({ inputRange: path.ins, outputRange: path.ys })
-  const gr = t.interpolate({ inputRange: path.ins, outputRange: path.rs })
-  const br = t.interpolate({ inputRange: path.ins, outputRange: path.bs })
+  }, [t, g, route])
+  const gx = g.interpolate({ inputRange: route.ins, outputRange: route.xs })
+  const gy = g.interpolate({ inputRange: route.ins, outputRange: route.ys })
+  const gr = g.interpolate({ inputRange: route.ins, outputRange: route.rs })
+  const br = t.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] })
   // the beam: a wedge that fades out behind its leading edge (drawn in a circle, squashed to the rings' shape)
   const S = RX,
     TR = 80,
@@ -216,8 +251,7 @@ export function Radar({ blips, size = 300, onPick }: { blips: Blip[]; size?: num
       a1 = (d1 * Math.PI) / 180
     return `M${S} ${S}L${S + S * Math.cos(a0)} ${S + S * Math.sin(a0)}A${S} ${S} 0 0 1 ${S + S * Math.cos(a1)} ${S + S * Math.sin(a1)}Z`
   }
-  // the launches the beam has found, in the order it found them
-  const order = bs.map((_, i) => i).sort((p, q) => at[p] - at[q])
+  // the launches the beam has found
   const shown = new Set(order.slice(0, found))
   return (
     <View style={{ width: size, height: H, alignSelf: 'center' }}>
@@ -249,12 +283,9 @@ export function Radar({ blips, size = 300, onPick }: { blips: Blip[]; size?: num
       {bs.map((b, i) => {
         const [x, y] = pos[i]
         const ring = b.p == null ? C.ln2 : oddsCol(b.p)
-        // a ping each time the beam passes it
-        const a0 = at[i]
-        const ping = t.interpolate({
-          inputRange: a0 > 0.94 ? [0, 0.001, Math.max(0.002, a0 - 0.001), a0, 1] : [0, Math.max(0.0001, a0 - 0.001), a0, a0 + 0.05, 1],
-          outputRange: a0 > 0.94 ? [0, 0, 0, 1, 0.6] : [0, 0, 1, 0, 0],
-        })
+        // a ping each time the gecko reaches it
+        const a0 = route.arrive[i] ?? 0
+        const ping = g.interpolate({ inputRange: [0, Math.max(0, a0 - 0.001), a0, Math.min(1, a0 + 0.06), 1], outputRange: [0, 0, 1, 0, 0] })
         return shown.has(i) ? (
           <Pop key={b.m} style={{ position: 'absolute', left: x - 36, top: y - 17, width: 72, alignItems: 'center' }}>
             <Pressable onPress={() => onPick(b.m)} style={{ alignItems: 'center' }} hitSlop={6}>
@@ -291,7 +322,7 @@ export function Radar({ blips, size = 300, onPick }: { blips: Blip[]; size?: num
       })}
       <Animated.View
         pointerEvents="none"
-        style={{ position: 'absolute', left: -15, top: -7.5, transform: [{ translateX: still ? cx + RX * 0.93 : gx }, { translateY: still ? cy : gy }, { rotate: still ? '90deg' : gr }] }}
+        style={{ position: 'absolute', left: -15, top: -7.5, transform: [{ translateX: still ? cx : gx }, { translateY: still ? cy : gy }, { rotate: still ? '-90deg' : gr }] }}
       >
         <Trot w={30} ms={200} />
       </Animated.View>

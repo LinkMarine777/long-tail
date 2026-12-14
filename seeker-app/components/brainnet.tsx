@@ -9,6 +9,7 @@ import { AccessibilityInfo, Animated, Easing, Image, Pressable, View } from 'rea
 import Svg, { Circle, Path, Text as SText } from 'react-native-svg'
 import { C, F, famC } from '@/constants/theme'
 import { T7Mark } from '@/components/icons'
+import { Trot } from '@/components/motion'
 import { Dim, Row, T } from '@/components/ui'
 import { assetsOf, BrainEv, brainFeed, FAM } from '@/utils/api'
 
@@ -46,6 +47,21 @@ function Comet({ s, done }: { s: Shot; done: (id: number) => void }) {
     Animated.timing(v, { toValue: 1, duration: 1100, easing: Easing.inOut(Easing.quad), useNativeDriver: true }).start(() => done(s.id))
   }, [v, s.id, done])
   const inR = s.pts.map((_, i) => i / (s.pts.length - 1))
+  // the heading at each point, kept continuous
+  const ang = useMemo(() => {
+    const out: string[] = []
+    let prev = 0
+    for (let i = 0; i < s.pts.length; i++) {
+      const a = s.pts[Math.max(0, i - 1)],
+        b = s.pts[Math.min(s.pts.length - 1, i + 1)]
+      let d = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI
+      while (d - prev > 180) d -= 360
+      while (d - prev < -180) d += 360
+      prev = d
+      out.push(d + 'deg')
+    }
+    return out
+  }, [s.pts])
   const at = (lag: number, k: 'x' | 'y') =>
     v.interpolate({ inputRange: inR.map((t) => t + lag), outputRange: s.pts.map((p) => p[k]), extrapolate: 'clamp' })
   return (
@@ -71,6 +87,21 @@ function Comet({ s, done }: { s: Shot; done: (id: number) => void }) {
           />
         )
       })}
+      {!s.dim && (
+        // the gecko leads the comet, nose along the path
+        <Animated.View
+          pointerEvents="none"
+          style={{
+            position: 'absolute',
+            left: -10,
+            top: -5,
+            opacity: v.interpolate({ inputRange: [0, 0.03, 0.95, 1], outputRange: [0, 1, 1, 0] }),
+            transform: [{ translateX: at(-0.02, 'x') }, { translateY: at(-0.02, 'y') }, { rotate: v.interpolate({ inputRange: inR, outputRange: ang }) }],
+          }}
+        >
+          <Trot w={20} ms={180} />
+        </Animated.View>
+      )}
     </>
   )
 }
