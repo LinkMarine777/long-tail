@@ -9,7 +9,7 @@ import { Activity, Btn, CgCredit, Chips, Dim, Err, H, KV, Logo, Panel, Row, T, u
 import { useSession } from '@/features/session'
 import { assetsOf, coin, execution, findCoins, launches, ltBot, survival, trending } from '@/utils/api'
 import { grade, KnownTraders, LifeLine, MiniGauge, Pop, Race, Radar, ScanBars, TailGauge } from '@/components/ltfun'
-import { Trot } from '@/components/motion'
+import { GeckoRun, Rest } from '@/components/motion'
 import { ago, pct, usd } from '@/utils/fmt'
 
 // back to the terminal (optionally on a coin), set by the terminal screen
@@ -335,7 +335,7 @@ function Survive() {
             </Row>
             {(c.age || 0) > STUDY_D && !(c.odds || []).some((x) => x.d > (c.age || 0)) ? (
               <View style={{ alignItems: 'center', gap: 8, paddingVertical: 6 }}>
-                <Trot w={54} ms={300} />
+                <Rest w={54} />
                 <View style={{ paddingHorizontal: 14, paddingVertical: 6, borderRadius: 14, backgroundColor: C.pn2, borderWidth: 1, borderColor: C.gn }}>
                   <T w="b" size={12} c={C.gn} style={{ letterSpacing: 0.6 }}>
                     MADE IT PAST DAY {STUDY_D}
@@ -434,7 +434,7 @@ function Survive() {
                 </Row>
                 <View style={{ height: 50, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' }}>
                   {oq[i]?.isLoading ? (
-                    <Trot w={30} />
+                    <GeckoRun gw={22} style={{ alignSelf: 'stretch', marginHorizontal: 6, marginVertical: 0 }} />
                   ) : past ? (
                     <View style={{ alignItems: 'center', gap: 2 }}>
                       <T w="b" size={15} c={C.gn}>

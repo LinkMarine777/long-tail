@@ -9,7 +9,7 @@ import { AccessibilityInfo, Animated, Easing, Image, Pressable, View } from 'rea
 import Svg, { Circle, Path, Text as SText } from 'react-native-svg'
 import { C, F, famC } from '@/constants/theme'
 import { T7Mark } from '@/components/icons'
-import { Trot } from '@/components/motion'
+import { Stride, strideOf } from '@/components/motion'
 import { Dim, Row, T } from '@/components/ui'
 import { assetsOf, BrainEv, brainFeed, FAM } from '@/utils/api'
 
@@ -72,6 +72,12 @@ function Comet({ s, done }: { s: Shot; done: (id: number) => void }) {
     }
     return out
   }, [s.pts])
+  const legs = useMemo(() => {
+    const d = [0]
+    for (let i = 1; i < s.pts.length; i++) d.push(d[i - 1] + Math.hypot(s.pts[i].x - s.pts[i - 1].x, s.pts[i].y - s.pts[i - 1].y))
+    return strideOf(v, inR, d, 30)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [v, s.pts])
   const at = (lag: number, k: 'x' | 'y') =>
     v.interpolate({ inputRange: inR.map((t) => t + lag), outputRange: s.pts.map((p) => p[k]), extrapolate: 'clamp' })
   return (
@@ -121,7 +127,7 @@ function Comet({ s, done }: { s: Shot; done: (id: number) => void }) {
             ],
           }}
         >
-          <Trot w={30} ms={170} />
+          <Stride w={30} s={legs} />
         </Animated.View>
       }
     </>

@@ -8,7 +8,7 @@ import { AccessibilityInfo, Animated, Easing, Image, Pressable, ScrollView, View
 import Svg, { Circle, G, Path } from 'react-native-svg'
 import { C } from '@/constants/theme'
 import { GeckoParts } from '@/components/icons'
-import { Trot } from '@/components/motion'
+import { Rest, STRIDE, Stride, strideOf } from '@/components/motion'
 import { Dim, Logo, T } from '@/components/ui'
 import { req } from '@/utils/api'
 import { usd } from '@/utils/fmt'
@@ -50,11 +50,14 @@ export function useTween(to: number, ms = 800, delay = 0) {
   return v
 }
 
-const gecko = (x: number, y: number, deg: number, s: number) => (
+// ph: where it is in its stride (0 = standing square); callers move it with the ground covered, so it stops when it stops
+const gecko = (x: number, y: number, deg: number, s: number, ph = 0) => (
   <G transform={`translate(${x} ${y}) rotate(${deg}) scale(${s}) translate(-22 -10)`}>
-    <GeckoParts />
+    <GeckoParts ph={((ph % 1) + 1) % 1} />
   </G>
 )
+// strides for a run of d px by a gecko scaled s, rounded so it ends standing square
+const strides = (d: number, s: number) => Math.max(1, Math.round(Math.abs(d) / (44 * s * STRIDE)))
 
 // the odds dial: a semicircle, filled to p% by a tail that tapers from a thin yellow tip to a thick green body
 export function TailGauge({ p, size = 230, label }: { p: number; size?: number; label?: string }) {
@@ -96,7 +99,7 @@ export function TailGauge({ p, size = 230, label }: { p: number; size?: number; 
               />
             )
           })}
-        {gecko(tip[0], tip[1], head, size / 150)}
+        {gecko(tip[0], tip[1], head, size / 150, (p > 0 ? f / Math.min(1, p / 100) : 0) * strides(R * Math.PI * Math.min(1, p / 100), size / 150))}
       </Svg>
       <View style={{ position: 'absolute', top: size * 0.27, alignItems: 'center' }}>
         <T w="b" size={size * 0.17} c={C.ink}>
@@ -183,15 +186,18 @@ export function Radar({ blips, size = 300, onPick }: { blips: Blip[]; size?: num
     const ins: number[] = [],
       xs: number[] = [],
       ys: number[] = [],
-      rs: string[] = []
+      rs: string[] = [],
+      ps: number[] = []
     const total = (pts.length - 1) * (MOVE + STOP)
     let tt = 0,
-      ang = 0
+      ang = 0,
+      ph = 0
     const put = (x: number, y: number, a: number) => {
       ins.push(tt / total)
       xs.push(x)
       ys.push(y)
       rs.push(a + 'deg')
+      ps.push(ph)
     }
     put(pts[0][0], pts[0][1], 0)
     for (let k = 1; k < pts.length; k++) {
@@ -200,14 +206,18 @@ export function Radar({ blips, size = 300, onPick }: { blips: Blip[]; size?: num
       let a2 = (Math.atan2(y1 - y0, x1 - x0) * 180) / Math.PI
       while (a2 - ang > 180) a2 -= 360
       while (a2 - ang < -180) a2 += 360
-      // set off (eased), turning towards the next launch over the first part of the run, then stop
-      const a0 = ang
+      // set off (eased), turning towards the next launch over the first part of the run, then stop; the legs follow the
+      // ground covered (fast mid-run, slowing to a stop, standing square while it looks at the launch)
+      const a0 = ang,
+        p0 = ph,
+        ns = Math.max(1, Math.round(Math.hypot(x1 - x0, y1 - y0) / (30 * STRIDE)))
       for (let j = 1; j <= 10; j++) {
         const q = j / 10,
           e = q < 0.5 ? 2 * q * q : 1 - (-2 * q + 2) ** 2 / 2,
           tq = Math.min(1, q / 0.35),
           te = 1 - (1 - tq) ** 2
         tt += MOVE / 10
+        ph = p0 + ns * e
         put(x0 + (x1 - x0) * e, y0 + (y1 - y0) * e, a0 + (a2 - a0) * te)
       }
       ang = a2
@@ -217,7 +227,7 @@ export function Radar({ blips, size = 300, onPick }: { blips: Blip[]; size?: num
     // when the gecko reaches each launch (by launch index)
     const arrive: number[] = []
     order.forEach((i, k) => (arrive[i] = ((k + 1) * (MOVE + STOP) - STOP) / total))
-    return { ins, xs, ys, rs, total, arrive }
+    return { ins, xs, ys, rs, ps, total, arrive }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bs.length, size])
   const [g] = useState(() => new Animated.Value(0))
@@ -324,7 +334,7 @@ export function Radar({ blips, size = 300, onPick }: { blips: Blip[]; size?: num
         pointerEvents="none"
         style={{ position: 'absolute', left: -15, top: -7.5, transform: [{ translateX: still ? cx : gx }, { translateY: still ? cy : gy }, { rotate: still ? '-90deg' : gr }] }}
       >
-        <Trot w={30} ms={200} />
+        {still ? <Rest w={30} /> : <Stride w={30} s={Animated.modulo(g.interpolate({ inputRange: route.ins, outputRange: route.ps }) as any, 1) as any} />}
       </Animated.View>
       <Dim size={10.5} style={{ position: 'absolute', bottom: 0, alignSelf: 'center' }}>
         {found < bs.length ? 'Scouting… ' + found + ' of ' + bs.length + ' found' : 'Newest ' + bs.length + ' launches · tap one'}
@@ -356,7 +366,8 @@ export function Race({ rows }: { rows: { k: string; name: string; p: number; c: 
     <View style={{ gap: 12 }} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
       {rows.map((r, i) => {
         const lane = Math.max(0, w - 136),
-          x = (lane * k * r.p) / mx
+          x = (lane * k * r.p) / mx,
+          ph = k * strides((lane * r.p) / mx, 0.62)
         return (
           <View key={r.k} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <T w="s" size={12.5} style={{ width: 74 }} numberOfLines={1}>
@@ -366,7 +377,7 @@ export function Race({ rows }: { rows: { k: string; name: string; p: number; c: 
               <View style={{ position: 'absolute', left: 0, right: 0, top: 4, height: 10, borderRadius: 5, backgroundColor: C.pn3 }} />
               <View style={{ position: 'absolute', left: 0, width: x, top: 4, height: 10, borderRadius: 5, backgroundColor: r.c }} />
               <Svg width={36} height={18} style={{ position: 'absolute', left: Math.max(0, x - 22), top: 0 }}>
-                {gecko(20, 9, 0, 0.62)}
+                {gecko(20, 9, 0, 0.62, ph)}
               </Svg>
             </View>
             <T w="b" size={13} c={i ? C.ink : C.art.gecko} style={{ width: 46, textAlign: 'right' }}>
@@ -412,9 +423,15 @@ export function ScanBars({ cost, working }: { cost: (number | null)[]; working: 
       })}
       <Animated.View style={{ position: 'absolute', top: 0, height: H, width: 3, backgroundColor: C.art.gecko, transform: [{ translateX: beamX as any }] }}>
         <View style={{ position: 'absolute', right: 3, width: 16, top: 0, bottom: 0, backgroundColor: C.art.gecko, opacity: 0.14 }} />
-        <Svg width={30} height={20} style={{ position: 'absolute', left: -14, top: -16 }}>
-          {gecko(15, 10, 90, 0.7)}
-        </Svg>
+        <View style={{ position: 'absolute', left: -11, top: -13 }}>
+          {working && !still ? (
+            <Stride w={22} s={strideOf(loop, [0, 1], [0, Math.max(1, w - 3)], 22)} />
+          ) : (
+            <Svg width={22} height={11}>
+              {gecko(11, 5.5, 0, 0.5, pass * strides(w - 3, 0.5))}
+            </Svg>
+          )}
+        </View>
       </Animated.View>
       <Dim size={11} style={{ position: 'absolute', top: H + 6 }}>
         {working ? 'Reading its swaps…' : 'Oldest to newest · green under 0.8%, amber to 2%, red over'}
@@ -517,7 +534,7 @@ export function LifeLine({ age, odds }: { age: number; odds: { d: number; p: num
             </View>
           ))}
           <View style={{ position: 'absolute', left: 22 - 15, top: 9 }}>
-            <Trot w={30} ms={still ? 99999 : 260} />
+            <Rest w={30} />
           </View>
           <View style={{ position: 'absolute', left: 22 - 28, width: 56, top: 37, alignItems: 'center' }}>
             <T w="b" size={11} c={C.art.gecko}>

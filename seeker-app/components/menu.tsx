@@ -2,9 +2,10 @@
 // weekly competition), your paper wallet, and the app's version.
 import Constants from 'expo-constants'
 import { router } from 'expo-router'
-import { ReactNode } from 'react'
+import { ReactNode, useState } from 'react'
 import { Linking, Pressable, ScrollView, View } from 'react-native'
-import { C } from '@/constants/theme'
+import { C, SKINS } from '@/constants/theme'
+import { MODE_NAME, setLook, SKIN_ORDER, useLook } from '@/features/look'
 import { BrainMark, Gecko, Ic, LT_TOOLS, LTK, LTLogo, T7Mark } from '@/components/icons'
 import { openIntro } from '@/components/intro'
 import { Dim, Row, Sheet, T } from '@/components/ui'
@@ -23,10 +24,48 @@ export function MenuSheet({
   onTool: (k: LTK | 'term') => void
 }) {
   const { session, signIn, signOut } = useSession()
+  const look = useLook()
+  const [dd, setDd] = useState<'' | 'skin' | 'mode'>('')
   const go = (fn: () => void) => () => {
     close()
     setTimeout(fn, 250)
   }
+  // a choice in an opened dropdown: indented, a tick on the one in use
+  const opt = (name: string, on: boolean, pick: () => void) => (
+    <Pressable
+      key={'o' + name}
+      onPress={pick}
+      accessibilityRole="radio"
+      accessibilityState={{ checked: on }}
+      style={({ pressed }) => ({
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10,
+        marginLeft: 50,
+        paddingHorizontal: 12,
+        paddingVertical: 9,
+        borderRadius: 10,
+        backgroundColor: on ? C.pn2 : pressed ? C.pn2 : 'transparent',
+      })}
+    >
+      <View
+        style={{
+          width: 16,
+          height: 16,
+          borderRadius: 8,
+          borderWidth: 2,
+          borderColor: on ? C.ac : C.ln2,
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        {on && <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: C.ac }} />}
+      </View>
+      <T w={on ? 'b' : 's'} size={14}>
+        {name}
+      </T>
+    </Pressable>
+  )
   const item = (icon: ReactNode, name: string, sub: string, on: () => void) => (
     <Pressable
       key={name}
@@ -63,15 +102,15 @@ export function MenuSheet({
     </T>
   )
   return (
-    <Sheet
-      open={open}
-      close={close}
-      title={<T7Mark h={22} dark={C.dark} />}
-      sub="Degen Emulator"
-    >
+    <Sheet open={open} close={close} title={<T7Mark h={22} dark={C.dark} />} sub="Degen Emulator">
       <ScrollView contentContainerStyle={{ padding: 8, paddingBottom: 20 }}>
         {head('TRADE')}
-        {item(<Ic n="line" size={21} c={C.ac2} />, 'Terminal', 'Chart, positions, trades', go(() => onTool('term')))}
+        {item(
+          <Ic n="line" size={21} c={C.ac2} />,
+          'Terminal',
+          'Chart, positions, trades',
+          go(() => onTool('term')),
+        )}
         {item(
           <Ic n="search" size={21} c={C.ac2} />,
           'Coins',
@@ -126,6 +165,33 @@ export function MenuSheet({
                 close()
               },
             )}
+        {head('LOOK')}
+        {item(
+          <T7Mark h={14} dark={C.dark} gecko={look.skin === 'gecko'} />,
+          'Skin: ' + SKINS[look.skin].name,
+          dd === 'skin' ? 'Pick one' : 'Tap to choose from ' + SKIN_ORDER.length,
+          () => setDd(dd === 'skin' ? '' : 'skin'),
+        )}
+        {dd === 'skin' &&
+          SKIN_ORDER.map((k) =>
+            opt(SKINS[k].name, k === look.skin, () => {
+              setDd('')
+              setLook({ skin: k })
+            }),
+          )}
+        {item(
+          <Ic n="sun" size={21} c={C.ac2} />,
+          'Theme: ' + MODE_NAME[look.mode],
+          dd === 'mode' ? 'Pick one' : 'Dark, light or follow the phone',
+          () => setDd(dd === 'mode' ? '' : 'mode'),
+        )}
+        {dd === 'mode' &&
+          (['auto', 'dark', 'light'] as const).map((m) =>
+            opt(MODE_NAME[m], m === look.mode, () => {
+              setDd('')
+              setLook({ mode: m })
+            }),
+          )}
         {head('HELP')}
         {item(<Gecko w={26} />, 'How it works', 'The intro again: features and the gecko theme', go(openIntro))}
         {item(

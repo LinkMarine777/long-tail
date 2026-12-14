@@ -10,7 +10,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { T7Mark } from '@/components/icons'
-import { Stride } from '@/components/motion'
+import { Stride, strideOf } from '@/components/motion'
 import { C, SKIN, SKINS } from '@/constants/theme'
 
 // the launch screen's colour (app.json's splash backgroundColor: the skin's dark page)
@@ -75,9 +75,15 @@ function curve(P0: Pt, P1: Pt, P2: Pt, P3: Pt, level0: boolean): Path {
 }
 
 // one run of the gecko along a path, with its streaming tail; s0 -> s1 its size from start to end
-function Runner({ v, path, s0, s1, show, step }: { v: Animated.Value; path: Path; s0: number; s1: number; show: any; step: Animated.Value }) {
+function Runner({ v, path, s0, s1, show }: { v: Animated.Value; path: Path; s0: number; s1: number; show: any }) {
   const at = (lag: number, arr: any[]) =>
     v.interpolate({ inputRange: path.ts.map((t) => t + lag), outputRange: arr, extrapolate: 'clamp' })
+  // the legs follow the ground covered along the curve (it eases in and out, so they speed up and slow down with it)
+  const legs = useMemo(() => {
+    const d = [0]
+    for (let i = 1; i < path.xs.length; i++) d.push(d[i - 1] + Math.hypot(path.xs[i] - path.xs[i - 1], path.ys[i] - path.ys[i - 1]))
+    return strideOf(v, path.ts, d, (GW * (s0 + s1)) / 2)
+  }, [v, path, s0, s1])
   // the tail shows only while it runs
   const moving = v.interpolate({ inputRange: [0, 0.001, 0.94, 1], outputRange: [0, 1, 1, 0] })
   const sc = v.interpolate({ inputRange: [0, 1], outputRange: [s0, s1] })
@@ -120,7 +126,7 @@ function Runner({ v, path, s0, s1, show, step }: { v: Animated.Value; path: Path
           transform: [{ translateX: at(0, path.xs) }, { translateY: at(0, path.ys) }, { rotate: at(0, path.rs) }, { scale: sc }],
         }}
       >
-        <Stride w={GW} s={step} />
+        <Stride w={GW} s={legs} />
       </Animated.View>
     </>
   )
@@ -131,7 +137,6 @@ export function Splash({ onDone }: { onDone: () => void }) {
   const ins = useSafeAreaInsets()
   const [run1] = useState(() => new Animated.Value(0))
   const [run2] = useState(() => new Animated.Value(0))
-  const [step] = useState(() => new Animated.Value(0))
   const [land] = useState(() => new Animated.Value(0))
   const [fly] = useState(() => new Animated.Value(0))
   const [open, setOpen] = useState(false) // the app shows: taps go through to it
@@ -181,7 +186,6 @@ export function Splash({ onDone }: { onDone: () => void }) {
   useEffect(() => {
     let live = true
     setHM(0)
-    const legs = Animated.loop(Animated.timing(step, { toValue: 1, duration: 260, easing: Easing.linear, useNativeDriver: true }))
     const finish = () => {
       setHM(2)
       if (live) onDone()
@@ -192,21 +196,17 @@ export function Splash({ onDone }: { onDone: () => void }) {
         setHM(2)
         return Animated.timing(fly, { toValue: 1, duration: 300, useNativeDriver: true }).start(() => live && onDone())
       }
-      legs.start()
       Animated.timing(run1, { toValue: 1, duration: 900, easing: Easing.inOut(Easing.sin), useNativeDriver: true }).start(() => {
         if (!live) return
-        legs.stop()
         // a beat on the logo, then both leave for the header
         setTimeout(() => {
           if (!live) return
-          legs.start()
           Animated.timing(fly, { toValue: 1, duration: 650, easing: Easing.inOut(Easing.cubic), useNativeDriver: true }).start(() => {
             if (!live) return
             setHM(1) // the letters are home: the header takes over
             setOpen(true)
           })
           Animated.timing(run2, { toValue: 1, duration: 1000, delay: 80, easing: Easing.inOut(Easing.sin), useNativeDriver: true }).start(() => {
-            legs.stop()
             if (!live) return
             setHM(2)
             Animated.timing(land, { toValue: 1, duration: 200, easing: Easing.out(Easing.quad), useNativeDriver: true }).start(finish)
@@ -216,7 +216,6 @@ export function Splash({ onDone }: { onDone: () => void }) {
     })
     return () => {
       live = false
-      legs.stop()
       setHM(2)
     }
     // one run per mount
@@ -254,8 +253,8 @@ export function Splash({ onDone }: { onDone: () => void }) {
           {/* the letters are on screen from the first frame: the phone's launch screen shows them at this size and place */}
           <T7Mark h={MH} gecko={false} />
         </Animated.View>
-        <Runner v={run1} path={p1} s0={1} s1={gsC} show={show1} step={step} />
-        <Runner v={run2} path={p2} s0={gsC} s1={gsH} show={show2} step={step} />
+        <Runner v={run1} path={p1} s0={1} s1={gsC} show={show1} />
+        <Runner v={run2} path={p2} s0={gsC} s1={gsH} show={show2} />
       </Pressable>
     </View>
   )

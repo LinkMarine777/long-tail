@@ -60,7 +60,43 @@ export function Trot({ w = 26, ms = 300, c }: { w?: number; ms?: number; c?: str
   return <Stride w={w} s={s} c={c} />
 }
 // the stride's frames for a value running 0 -> 1 (one stride) that something else drives
-export function Stride({ w, s, c }: { w: number; s: Animated.Value; c?: string }) {
+export type Phase = { interpolate: Animated.Value['interpolate'] }
+// how far one stride carries the gecko, as a share of its length
+export const STRIDE = 0.6
+// legs that follow the ground covered: v runs along `ins`, the gecko has covered dist[k] px at ins[k]. The run ends on a whole
+// number of strides, so it comes to rest standing square; easing in and out speeds the legs up and slows them down with it.
+export function strideOf(v: Phase, ins: number[], dist: number[], w: number): Phase {
+  const D = dist[dist.length - 1] || 1,
+    n = Math.max(1, Math.round(D / (w * STRIDE)))
+  return Animated.modulo(v.interpolate({ inputRange: ins, outputRange: dist.map((d) => (d / D) * n) }) as any, 1) as any
+}
+// the gecko standing still: legs square, breathing (no running on the spot)
+export function Rest({ w = 26, c }: { w?: number; c?: string }) {
+  const [b] = useState(() => new Animated.Value(0))
+  useEffect(() => {
+    if (still) return
+    const a = Animated.loop(
+      Animated.sequence([
+        Animated.timing(b, { toValue: 1, duration: 900, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+        Animated.timing(b, { toValue: 0, duration: 900, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
+      ]),
+    )
+    a.start()
+    return () => a.stop()
+  }, [b])
+  return (
+    <Animated.View
+      style={{
+        width: w,
+        height: w / 2,
+        transform: [{ scaleY: b.interpolate({ inputRange: [0, 1], outputRange: [1, 0.9] }) }, { rotate: b.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '-2deg'] }) }],
+      }}
+    >
+      <Gecko w={w} c={c} />
+    </Animated.View>
+  )
+}
+export function Stride({ w, s, c }: { w: number; s: Phase; c?: string }) {
   return (
     <View style={{ width: w, height: w / 2 }}>
       {Array.from({ length: FR }, (_, i) => {
@@ -128,7 +164,7 @@ export function GeckoRun({ style, gw = 28 }: { style?: ViewStyle; gw?: number })
             </Animated.View>
           )}
           <Animated.View style={{ position: 'absolute', left: 0, top: 0, transform: [{ translateX: still ? (w - gw) / 2 : tip }] }}>
-            <Trot w={gw} />
+            {still ? <Gecko w={gw} /> : <Stride w={gw} s={strideOf(t, [0, 1], [0, w + seg + gw], gw)} />}
           </Animated.View>
         </>
       )}
@@ -216,7 +252,10 @@ export function Halo({ on, children, r = 16 }: { on: boolean; children: ReactNod
       rs.push(deg)
     }
     const k = Animated.multiply(o, -1 / per)
+    // a whole number of strides a lap, so the legs never skip where the loop starts again
+    const n = Math.max(1, Math.round(per / (22 * STRIDE)))
     return {
+      s: Animated.modulo(Animated.multiply(k, n), 1) as any as Phase,
       x: k.interpolate({ inputRange: ins, outputRange: xs }),
       y: k.interpolate({ inputRange: ins, outputRange: ys }),
       r: k.interpolate({ inputRange: ins, outputRange: rs.map((v) => v + 'deg') }),
@@ -258,7 +297,7 @@ export function Halo({ on, children, r = 16 }: { on: boolean; children: ReactNod
           pointerEvents="none"
           style={{ position: 'absolute', left: -11, top: -5.5, transform: [{ translateX: gk.x }, { translateY: gk.y }, { rotate: gk.r }] }}
         >
-          <Trot w={22} />
+          <Stride w={22} s={gk.s} />
         </Animated.View>
       )}
     </View>

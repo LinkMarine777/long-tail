@@ -8,10 +8,13 @@ import { AppProviders } from '@/components/app-providers'
 import { Splash } from '@/components/splash'
 import { Intro, introSeen, onOpenIntro } from '@/components/intro'
 import { applyScheme, C, FONTS, SKIN, SKINS } from '@/constants/theme'
+import { useLook } from '@/features/look'
 
 export default function RootLayout() {
-  const scheme = useColorScheme()
-  applyScheme(scheme)
+  const phone = useColorScheme()
+  const look = useLook()
+  const scheme = look.mode === 'auto' ? phone : look.mode
+  applyScheme(scheme, look.skin)
   const [loaded] = useFonts(FONTS)
   const [intro, setIntro] = useState(true)
   const [tour, setTour] = useState(false)
@@ -23,7 +26,7 @@ export default function RootLayout() {
   }, [])
   if (!loaded) return <View style={{ flex: 1, backgroundColor: SKINS[SKIN].dark.bg }} />
   return (
-    <AppProviders key={scheme || 'dark'}>
+    <AppProviders key={(scheme || 'dark') + look.skin}>
       <Stack
         screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg }, animation: 'slide_from_right' }}
       >
