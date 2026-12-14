@@ -7,7 +7,7 @@ import { router } from 'expo-router'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AccessibilityInfo, Animated, Easing, Image, Pressable, View } from 'react-native'
 import Svg, { Circle, Path, Text as SText } from 'react-native-svg'
-import { C, F } from '@/constants/theme'
+import { C, F, famC } from '@/constants/theme'
 import { T7Mark } from '@/components/icons'
 import { Dim, Row, T } from '@/components/ui'
 import { assetsOf, BrainEv, brainFeed, FAM } from '@/utils/api'
@@ -16,7 +16,7 @@ const FK = Object.keys(FAM)
 const NS = 12 // coin seats
 const WARM = 30000,
   WARM_N = 6
-const KC = (e: BrainEv) => (e.a === 'b' ? '#3ee08a' : e.a === 'x' ? '#ff5a62' : e.a === 'z' ? '#ffc23d' : FAM[e.f]?.[1] || '#8dc63f')
+const KC = (e: BrainEv) => (e.a === 'b' ? '#3ee08a' : e.a === 'x' ? '#ff5a62' : e.a === 'z' ? '#ffc23d' : famC(e.f))
 type P = { x: number; y: number }
 const qc = (a: P, b: P, bend: number): P => {
   const mx = (a.x + b.x) / 2,
@@ -128,7 +128,7 @@ export function BrainNet({ w }: { w: number }) {
   const [warm, setWarm] = useState<Record<string, number>>({})
   const [shots, setShots] = useState<Shot[]>([])
   const [pings, setPings] = useState<{ id: number; p: P; c: string; r: number }[]>([])
-  const [glow, setGlow] = useState('#8dc63f')
+  const [glow, setGlow] = useState(C.art.accent)
   // the glow fades with time: redrawn every 2 s
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
@@ -252,12 +252,12 @@ export function BrainNet({ w }: { w: number }) {
       <View style={{ width: w, height: h }}>
         <Svg width={w} height={h}>
           {FK.map((k) => (
-            <Path key={k} d={qd(core, fam[k], 0.18)} stroke={FAM[k][1]} strokeOpacity={0.12 + 0.6 * lit('core|' + k)} strokeWidth={1.4 + lit('core|' + k)} fill="none" />
+            <Path key={k} d={qd(core, fam[k], 0.18)} stroke={famC(k)} strokeOpacity={0.12 + 0.6 * lit('core|' + k)} strokeWidth={1.4 + lit('core|' + k)} fill="none" />
           ))}
           {seats.map((m, i) =>
             m
               ? FK.filter((k) => warm[k + '|' + m]).map((k) => (
-                  <Path key={k + i} d={qd(fam[k], seatP(i), -0.16)} stroke={FAM[k][1]} strokeOpacity={0.15 + 0.6 * lit(k + '|' + m)} strokeWidth={1.3} fill="none" />
+                  <Path key={k + i} d={qd(fam[k], seatP(i), -0.16)} stroke={famC(k)} strokeOpacity={0.15 + 0.6 * lit(k + '|' + m)} strokeWidth={1.3} fill="none" />
                 ))
               : null,
           )}
@@ -268,15 +268,15 @@ export function BrainNet({ w }: { w: number }) {
           {FK.map((k) => {
             const p = fam[k]
             return (
-              <Circle key={'n' + k} cx={p.x} cy={p.y} r={7} fill={C.pn} stroke={FAM[k][1]} strokeWidth={2} />
+              <Circle key={'n' + k} cx={p.x} cy={p.y} r={7} fill={C.pn} stroke={famC(k)} strokeWidth={2} />
             )
           })}
           {FK.map((k) => {
             const p = fam[k],
               up = p.y < cy - 2
             return (
-              <SText key={'l' + k} x={p.x} y={up ? p.y - 13 : p.y + 20} fill={FAM[k][1]} fontSize={Math.max(9, w * 0.026)} fontFamily={F.b} textAnchor="middle">
-                {FAM[k][0].toUpperCase()}
+              <SText key={'l' + k} x={p.x} y={up ? p.y - 13 : p.y + 20} fill={famC(k)} fontSize={Math.max(9, w * 0.026)} fontFamily={F.b} textAnchor="middle">
+                {FAM[k].toUpperCase()}
               </SText>
             )
           })}

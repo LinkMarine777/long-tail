@@ -3,6 +3,7 @@
 import Svg, { Circle, Defs, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg'
 import { useId } from 'react'
 import { View } from 'react-native'
+import { C, SKINS } from '@/constants/theme'
 
 type P = { n: string; size?: number; c?: string; w?: number }
 export function Ic({ n, size = 20, c = '#fff', w = 2 }: P) {
@@ -79,7 +80,8 @@ export function Ic({ n, size = 20, c = '#fff', w = 2 }: P) {
 // The brain mark (its original shape), coloured like the four Long Tail icons: blue outline, lime network, the centre node amber.
 // mono = one colour (on a filled button).
 export function BrainMark({ size = 22, c, mono }: { size?: number; c?: string; mono?: boolean }) {
-  const o = mono ? c || '#fff' : '#5b86ff', g = mono ? c || '#fff' : '#8dc63f', y = mono ? c || '#fff' : '#ffd23f'
+  const [bo, bg, by] = C.art.bmark
+  const o = mono ? c || '#fff' : bo, g = mono ? c || '#fff' : bg, y = mono ? c || '#fff' : by
   const hemi =
     'M24 8C22 5.5 17.5 5.5 15.5 8 11.5 7.5 8.5 10.5 9 14 6 15.5 5 19.5 7 22 5 24.5 5.5 28.5 8.5 30 8.5 34 12 37 16 36 18 39 22 39.5 24 37.5'
   return (
@@ -102,7 +104,7 @@ export function BrainMark({ size = 22, c, mono }: { size?: number; c?: string; m
 // the T7 mark: blue T7 with the amber bar under the 7
 // Our own gecko (top-down, heading right; viewBox 0 0 40 20), for the Long Tail edition. Not CoinGecko's mascot: an
 // original drawing in its colours. pose 'a' / 'b' = the two steps of its run (diagonal legs together).
-export function GeckoParts({ pose = 'a', c = '#4bcc00', tail = '#f9d84a' }: { pose?: 'a' | 'b'; c?: string; tail?: string }) {
+export function GeckoParts({ pose = 'a', c = C.art.gecko, tail = C.art.tail }: { pose?: 'a' | 'b'; c?: string; tail?: string }) {
   // our own gecko, seen from above, pointing right in a 40 x 20 box: flat and chunky, big round cartoon eyes,
   // CoinGecko's green with the yellow as its tail (their colours only, never their mascot or logo)
   const A = pose === 'a'
@@ -141,20 +143,22 @@ export function T7Mark({ h = 30, dark = true, gecko = true }: { h?: number; dark
   const w = h * (70 / 42)
   // its own gradient id: two marks on screen (or a hidden page's) must not share one
   const id = (dark ? 't7gd' : 't7gl') + useId().replace(/[^a-zA-Z0-9]/g, '')
+  // the skin's art for this mark's background (a dark mark on a dark page, a light one on a light page)
+  const A = SKINS[C.skin].art[dark ? 'dark' : 'light']
   return (
     <View style={{ height: h, width: w }}>
       <Svg width={w} height={h} viewBox="0 0 70 42">
         <Defs>
           <LinearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor={dark ? '#b4e06a' : '#6fb52c'} />
-            <Stop offset="1" stopColor={dark ? '#76b82e' : '#3f8a1f'} />
+            <Stop offset="0" stopColor={A.mark[0]} />
+            <Stop offset="1" stopColor={A.mark[1]} />
           </LinearGradient>
         </Defs>
         <Path d="M2 4h24v8h-8v26H9V12H2z" fill={`url(#${id})`} />
         <Path d="M29 4h27v7L42 38h-9.5l13-26H29z" fill={`url(#${id})`} />
         {gecko ? (
           <G transform="translate(43 29.6) scale(0.64)">
-            <GeckoParts c={dark ? '#4bcc00' : '#3a9e00'} tail={dark ? '#f9d84a' : '#d99a00'} />
+            <GeckoParts c={A.gecko} tail={A.tail} />
           </G>
         ) : null}
       </Svg>

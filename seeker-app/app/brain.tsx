@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query'
 import { router } from 'expo-router'
 import { useState } from 'react'
 import { Pressable, RefreshControl, useWindowDimensions, View } from 'react-native'
-import { C } from '@/constants/theme'
+import { C, famC } from '@/constants/theme'
 import { AskBrain } from '@/components/brain'
 import { BrainNet } from '@/components/brainnet'
 import { Page } from '@/components/page'
@@ -136,7 +136,7 @@ export default function Brain() {
                   </Row>
                   <Row gap={5} style={{ flexWrap: 'wrap' }}>
                     {(x.f || []).map((f: string) => (
-                      <View key={f} style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: FAM[f]?.[1] || C.dim }} />
+                      <View key={f} style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: famC(f) }} />
                     ))}
                   </Row>
                 </View>
@@ -145,9 +145,9 @@ export default function Brain() {
           ))}
           {!top.isLoading && !(top.data || []).length && <Dim>No coin passes every check right now.</Dim>}
           <Row gap={12} style={{ flexWrap: 'wrap', marginTop: 4 }}>
-            {Object.entries(FAM).map(([k, [n, c]]) => (
+            {Object.entries(FAM).map(([k, n]) => (
               <Row key={k} gap={5}>
-                <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c }} />
+                <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: famC(k) }} />
                 <T size={11.5} c={C.dim}>
                   {n}
                 </T>

@@ -3,17 +3,18 @@
 // gecko; Race = launchpads racing to their share still alive; ScanBars = a beam grading a wallet's swaps one by one.
 // Moves are short (under a second) and run once; the radar sweep and a working scan are the only loops.
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { AccessibilityInfo, Animated, Easing, Image, Pressable, ScrollView, View } from 'react-native'
 import Svg, { Circle, G, Path } from 'react-native-svg'
 import { C } from '@/constants/theme'
 import { GeckoParts } from '@/components/icons'
-import { Dim, T } from '@/components/ui'
+import { Trot } from '@/components/motion'
+import { Dim, Logo, T } from '@/components/ui'
 import { req } from '@/utils/api'
 import { usd } from '@/utils/fmt'
 
-export const GK = '#4bcc00',
-  YL = '#f9d84a'
+// the gecko's colours, from the skin
+export const gk = () => C.art.gecko
 export const oddsCol = (p: number) => (p >= 30 ? C.gn : p >= 10 ? C.am : C.rd)
 
 let still = false
@@ -89,7 +90,7 @@ export function TailGauge({ p, size = 230, label }: { p: number; size?: number; 
               <Path
                 key={i}
                 d={`M${s0[0]} ${s0[1]}L${s1[0]} ${s1[1]}`}
-                stroke={i < n * 0.3 ? YL : GK}
+                stroke={i < n * 0.3 ? C.art.tail : C.art.gecko}
                 strokeWidth={w}
                 strokeLinecap="round"
               />
@@ -139,70 +140,164 @@ export function MiniGauge({ p, size = 64 }: { p: number; size?: number }) {
   )
 }
 
-// the radar: a sweep turning round the gecko, each new launch popping up as a chip coloured by its odds
-export type Blip = { m: string; s: string; p: number | null }
+// the scanner: the gecko scurries round the scope from launch to launch, each one popping up as it finds it (its logo
+// ringed by its odds of lasting a week); a faint sweep keeps turning behind it
+export type Blip = { m: string; s: string; p: number | null; i?: string }
 export function Radar({ blips, size = 300, onPick }: { blips: Blip[]; size?: number; onPick: (m: string) => void }) {
   const [spin] = useState(() => new Animated.Value(0))
-  useEffect(() => {
-    if (still) return
-    const l = Animated.loop(Animated.timing(spin, { toValue: 1, duration: 3200, easing: Easing.linear, useNativeDriver: true }))
-    l.start()
-    return () => l.stop()
-  }, [spin])
-  const H = size * 0.72,
+  const [t] = useState(() => new Animated.Value(0))
+  const [found, setFound] = useState(still ? 99 : 0)
+  const H = size * 0.78,
     cx = size / 2,
     cy = H / 2,
-    R = H * 0.46
-  const rot = spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] })
-  // spots spread round the rings (a fixed pattern, so a chip never jumps when the list refreshes)
+    R = H * 0.47
+  // spots spread round the rings (a fixed pattern, so a launch never jumps when the list refreshes)
   const spots = [
-    [0.55, -2.3],
-    [0.82, -0.6],
-    [0.7, 0.9],
-    [0.45, 2.5],
-    [0.88, 2.0],
-    [0.78, -1.5],
+    [0.62, -2.2],
+    [0.86, -0.75],
+    [0.72, 0.55],
+    [0.5, 1.9],
+    [0.9, 2.65],
+    [0.8, -1.45],
   ]
+  const bs = blips.slice(0, spots.length)
+  const pos = bs.map((_, i) => [cx + Math.cos(spots[i][1]) * R * spots[i][0] * 1.25, cy + Math.sin(spots[i][1]) * R * spots[i][0]] as [number, number])
+  // the route: the middle, then each launch (stopping just short of it), back to the middle
+  const n = pos.length
+  const route = useMemo(() => {
+    const pts: [number, number][] = [[cx, cy]]
+    pos.forEach(([x, y]) => {
+      const [px, py] = pts[pts.length - 1]
+      const dx = x - px,
+        dy = y - py,
+        l = Math.hypot(dx, dy) || 1
+      pts.push([x - (dx / l) * 26, y - (dy / l) * 26])
+    })
+    pts.push([cx, cy])
+    const MOVE = 900,
+      STOP = 650
+    const ins: number[] = [],
+      xs: number[] = [],
+      ys: number[] = [],
+      rs: string[] = []
+    const total = (pts.length - 1) * (MOVE + STOP)
+    let tt = 0,
+      ang = 0
+    const at = (x: number, y: number, a: number) => {
+      ins.push(tt / total)
+      xs.push(x)
+      ys.push(y)
+      rs.push(a + 'deg')
+    }
+    at(pts[0][0], pts[0][1], 0)
+    for (let k = 1; k < pts.length; k++) {
+      const [x0, y0] = pts[k - 1],
+        [x1, y1] = pts[k]
+      let a2 = (Math.atan2(y1 - y0, x1 - x0) * 180) / Math.PI
+      while (a2 - ang > 180) a2 -= 360
+      while (a2 - ang < -180) a2 += 360
+      // turn on the spot, then run (eased), then stop
+      tt += 140
+      at(x0, y0, a2)
+      ang = a2
+      for (let j = 1; j <= 6; j++) {
+        const q = j / 6,
+          e = q < 0.5 ? 2 * q * q : 1 - (-2 * q + 2) ** 2 / 2
+        tt += (MOVE - 140) / 6
+        at(x0 + (x1 - x0) * e, y0 + (y1 - y0) * e, a2)
+      }
+      tt += STOP
+      at(x1, y1, a2)
+    }
+    return { ins, xs, ys, rs, total, arrive: pts.slice(1, -1).map((_, k) => ((k + 1) * (MOVE + STOP) - STOP) / total) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [n, size])
+  useEffect(() => {
+    if (still) return
+    const l = Animated.loop(Animated.timing(spin, { toValue: 1, duration: 4200, easing: Easing.linear, useNativeDriver: true }))
+    l.start()
+    const g = Animated.loop(Animated.timing(t, { toValue: 1, duration: route.total, easing: Easing.linear, useNativeDriver: true }))
+    t.setValue(0)
+    g.start()
+    // the first round finds them one by one
+    const timers = route.arrive.map((f, k) => setTimeout(() => setFound((v) => Math.max(v, k + 1)), f * route.total))
+    return () => {
+      l.stop()
+      g.stop()
+      timers.forEach(clearTimeout)
+    }
+  }, [spin, t, route])
+  const rot = spin.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] })
+  const gx = t.interpolate({ inputRange: route.ins, outputRange: route.xs })
+  const gy = t.interpolate({ inputRange: route.ins, outputRange: route.ys })
+  const gr = t.interpolate({ inputRange: route.ins, outputRange: route.rs })
   return (
     <View style={{ width: size, height: H, alignSelf: 'center' }}>
       <Svg width={size} height={H} style={{ position: 'absolute' }}>
         {[0.36, 0.68, 1].map((r) => (
-          <Circle key={r} cx={cx} cy={cy} r={R * r} stroke={C.ln2} fill="none" />
+          <Path
+            key={r}
+            d={`M${cx - R * r * 1.25} ${cy}A${R * r * 1.25} ${R * r} 0 1 0 ${cx + R * r * 1.25} ${cy}A${R * r * 1.25} ${R * r} 0 1 0 ${cx - R * r * 1.25} ${cy}`}
+            stroke={C.ln2}
+            fill="none"
+          />
         ))}
+        <Circle cx={cx} cy={cy} r={3} fill={C.art.gecko} opacity={0.5} />
       </Svg>
-      <Animated.View style={{ position: 'absolute', left: cx - R, top: cy - R, width: R * 2, height: R * 2, transform: [{ rotate: rot }] }}>
-        <Svg width={R * 2} height={R * 2}>
-          <Path d={`M${R} ${R}L${R * 2} ${R}A${R} ${R} 0 0 0 ${R + R * 0.87} ${R - R * 0.5}Z`} fill={GK} opacity={0.16} />
-          <Path d={`M${R} ${R}C${R * 1.35} ${R} ${R * 1.6} ${R * 1.06} ${R * 1.8} ${R * 1.1}S${R * 1.98} ${R * 1.06} ${R * 2} ${R}`} stroke={YL} strokeWidth={3} strokeLinecap="round" fill="none" />
+      <Animated.View style={{ position: 'absolute', left: cx - R * 1.25, top: cy - R * 1.25, width: R * 2.5, height: R * 2.5, transform: [{ scaleY: 0.8 }, { rotate: rot }] }}>
+        <Svg width={R * 2.5} height={R * 2.5}>
+          <Path d={`M${R * 1.25} ${R * 1.25}L${R * 2.5} ${R * 1.25}A${R * 1.25} ${R * 1.25} 0 0 0 ${R * 1.25 + R * 1.25 * 0.87} ${R * 1.25 - R * 1.25 * 0.5}Z`} fill={C.art.gecko} opacity={0.1} />
         </Svg>
       </Animated.View>
-      <Svg width={size} height={H} style={{ position: 'absolute' }} pointerEvents="none">
-        {gecko(cx, cy, -90, 1.35)}
-      </Svg>
-      {blips.slice(0, spots.length).map((b, i) => {
-        const [r, a] = spots[i]
-        return (
-          <Pop key={b.m} delay={i * 180} style={{ position: 'absolute', left: cx + Math.cos(a) * R * r - 34, top: cy + Math.sin(a) * R * r - 13 }}>
-            <Pressable
-              onPress={() => onPick(b.m)}
-              style={{
-                width: 68,
-                height: 26,
-                borderRadius: 13,
-                backgroundColor: C.pn2,
-                borderWidth: 1.5,
-                borderColor: b.p == null ? C.ln2 : oddsCol(b.p),
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <T w="b" size={11} numberOfLines={1}>
-                ${b.s.slice(0, 7)}
+      {bs.map((b, i) => {
+        const [x, y] = pos[i]
+        const ring = b.p == null ? C.ln2 : oddsCol(b.p)
+        // a ping each time the gecko reaches it
+        const a0 = route.arrive[i]
+        const ping = t.interpolate({ inputRange: [0, Math.max(0, a0 - 0.001), a0, Math.min(1, a0 + 0.06), 1], outputRange: [0, 0, 1, 0, 0] })
+        return i < found ? (
+          <Pop key={b.m} style={{ position: 'absolute', left: x - 36, top: y - 17, width: 72, alignItems: 'center' }}>
+            <Pressable onPress={() => onPick(b.m)} style={{ alignItems: 'center' }} hitSlop={6}>
+              <View style={{ width: 34, height: 34 }}>
+                <Animated.View
+                  style={{
+                    position: 'absolute',
+                    left: -6,
+                    top: -6,
+                    width: 46,
+                    height: 46,
+                    borderRadius: 23,
+                    borderWidth: 2,
+                    borderColor: C.art.gecko,
+                    opacity: ping,
+                    transform: [{ scale: ping.interpolate({ inputRange: [0, 1], outputRange: [1.4, 1] }) }],
+                  }}
+                />
+                <View style={{ width: 34, height: 34, borderRadius: 17, borderWidth: 2, borderColor: ring, overflow: 'hidden', backgroundColor: C.pn2, alignItems: 'center', justifyContent: 'center' }}>
+                  <Logo uri={b.i} size={30} fallback={b.s} />
+                </View>
+              </View>
+              <T w="b" size={10.5} numberOfLines={1} style={{ marginTop: 2, maxWidth: 72 }}>
+                ${b.s.slice(0, 9)}
               </T>
+              {b.p != null && (
+                <T w="b" size={9.5} c={ring}>
+                  {b.p > 0 && b.p < 1 ? '<1' : Math.round(b.p)}% a week
+                </T>
+              )}
             </Pressable>
           </Pop>
-        )
+        ) : null
       })}
+      <Animated.View
+        pointerEvents="none"
+        style={{ position: 'absolute', left: -15, top: -7.5, transform: [{ translateX: still ? cx : gx }, { translateY: still ? cy : gy }, { rotate: still ? '-90deg' : gr }] }}
+      >
+        <Trot w={30} ms={200} />
+      </Animated.View>
+      <Dim size={10.5} style={{ position: 'absolute', bottom: 0, alignSelf: 'center' }}>
+        {found < bs.length ? 'Scouting… ' + found + ' of ' + bs.length + ' found' : 'Newest ' + bs.length + ' launches · tap one'}
+      </Dim>
     </View>
   )
 }
@@ -243,7 +338,7 @@ export function Race({ rows }: { rows: { k: string; name: string; p: number; c: 
                 {gecko(20, 9, 0, 0.62)}
               </Svg>
             </View>
-            <T w="b" size={13} c={i ? C.ink : GK} style={{ width: 46, textAlign: 'right' }}>
+            <T w="b" size={13} c={i ? C.ink : C.art.gecko} style={{ width: 46, textAlign: 'right' }}>
               {(r.p * k).toFixed(1)}%
             </T>
           </View>
@@ -284,8 +379,8 @@ export function ScanBars({ cost, working }: { cost: (number | null)[]; working: 
           />
         )
       })}
-      <Animated.View style={{ position: 'absolute', top: 0, height: H, width: 3, backgroundColor: GK, transform: [{ translateX: beamX as any }] }}>
-        <View style={{ position: 'absolute', right: 3, width: 16, top: 0, bottom: 0, backgroundColor: GK, opacity: 0.14 }} />
+      <Animated.View style={{ position: 'absolute', top: 0, height: H, width: 3, backgroundColor: C.art.gecko, transform: [{ translateX: beamX as any }] }}>
+        <View style={{ position: 'absolute', right: 3, width: 16, top: 0, bottom: 0, backgroundColor: C.art.gecko, opacity: 0.14 }} />
         <Svg width={30} height={20} style={{ position: 'absolute', left: -14, top: -16 }}>
           {gecko(15, 10, 90, 0.7)}
         </Svg>
@@ -321,7 +416,7 @@ export function KnownTraders({ on, onPick }: { on?: string | null; onPick: (w: s
               borderRadius: 16,
               backgroundColor: C.pn,
               borderWidth: on === w ? 2 : 1,
-              borderColor: on === w ? GK : C.ln2,
+              borderColor: on === w ? C.art.gecko : C.ln2,
               transform: [{ scale: pressed ? 0.96 : 1 }],
             })}
           >
@@ -362,6 +457,44 @@ function Face({ x, n }: { x: string | null; n: string }) {
         <T w="b" size={16}>
           {n.slice(0, 1).toUpperCase()}
         </T>
+      )}
+    </View>
+  )
+}
+
+// the road ahead: the gecko where the coin is now, then each of the study's next checkpoints, evenly spaced, coloured by
+// the share of launches like it still alive there
+export function LifeLine({ age, odds }: { age: number; odds: { d: number; p: number }[] }) {
+  const [w, setW] = useState(0)
+  const pts = odds.filter((o) => o.d > age).slice(0, 5)
+  const n = pts.length
+  const x = (i: number) => 22 + ((w - 50) * (i + 1)) / n // checkpoint i; the gecko sits at 22
+  const fmtD = (d: number) => (d < 1 ? Math.round(d * 24) + 'h' : 'day ' + Math.round(d))
+  const ageTx = age < 3 ? Math.max(1, Math.round(age * 24)) + 'h old' : 'day ' + Math.floor(age)
+  return (
+    <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={{ height: 64 }}>
+      {w > 0 && n > 0 && (
+        <>
+          <View style={{ position: 'absolute', left: 22, width: x(n - 1) - 22, top: 22, height: 3, borderRadius: 2, backgroundColor: C.pn3 }} />
+          {pts.map((o, i) => (
+            <View key={o.d} style={{ position: 'absolute', left: x(i) - 28, width: 56, top: 17, alignItems: 'center' }}>
+              <View style={{ width: 13, height: 13, borderRadius: 7, backgroundColor: C.pn, borderWidth: 3, borderColor: oddsCol(o.p) }} />
+              <T w="b" size={11} c={oddsCol(o.p)} style={{ marginTop: 4 }}>
+                {o.p < 1 && o.p > 0 ? '<1' : Math.round(o.p)}%
+              </T>
+              <Dim size={10}>{fmtD(o.d)}</Dim>
+            </View>
+          ))}
+          <View style={{ position: 'absolute', left: 22 - 15, top: 9 }}>
+            <Trot w={30} ms={still ? 99999 : 260} />
+          </View>
+          <View style={{ position: 'absolute', left: 22 - 28, width: 56, top: 37, alignItems: 'center' }}>
+            <T w="b" size={11} c={C.art.gecko}>
+              now
+            </T>
+            <Dim size={10}>{ageTx}</Dim>
+          </View>
+        </>
       )}
     </View>
   )

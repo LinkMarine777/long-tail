@@ -2,7 +2,6 @@
 // chips, the blue button, bottom sheets. Colours come from C at render time (light / dark follow the phone).
 import { ReactNode, useRef, useState } from 'react'
 import {
-  ActivityIndicator,
   Image,
   Linking,
   Modal,
@@ -18,7 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { AppConfig } from '@/constants/app-config'
 import { C, F } from '@/constants/theme'
 import { Ic } from '@/components/icons'
-import { Light } from '@/components/motion'
+import { GeckoRun, Trot } from '@/components/motion'
 
 type W = 'r' | 'm' | 's' | 'b'
 export function T({
@@ -236,7 +235,7 @@ export function Btn({
       ]}
     >
       {busy ? (
-        <ActivityIndicator color={fg} />
+        <Trot w={size === 'l' ? 30 : 24} ms={180} />
       ) : (
         <T w="b" size={size === 'l' ? 16 : 13} c={fg}>
           {title}
@@ -247,8 +246,10 @@ export function Btn({
 }
 
 export function Logo({ uri, size = 34, fallback }: { uri?: string; size?: number; fallback?: string }) {
-  return uri ? (
-    <Image source={{ uri }} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: C.pn3 }} />
+  // a picture that won't load (a dead IPFS link) falls back to the ticker's first letters
+  const [bad, setBad] = useState('')
+  return uri && bad !== uri ? (
+    <Image source={{ uri }} onError={() => setBad(uri)} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: C.pn3 }} />
   ) : (
     <View
       style={{
@@ -394,7 +395,7 @@ export function Sheet({
 
 export const upDn = (v?: number | null) => (v == null ? C.dim : v >= 0 ? C.gn : C.rd)
 export function Activity() {
-  return <Light style={{ marginVertical: 22, marginHorizontal: 30 }} />
+  return <GeckoRun />
 }
 
 // a slider (the Degen terminal's leverage / grid-levels range input): drag or tap the track

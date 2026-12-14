@@ -7,7 +7,7 @@ import 'react-native-reanimated'
 import { AppProviders } from '@/components/app-providers'
 import { Splash } from '@/components/splash'
 import { Intro, introSeen, onOpenIntro } from '@/components/intro'
-import { applyScheme, C, FONTS } from '@/constants/theme'
+import { applyScheme, C, FONTS, SKIN, SKINS } from '@/constants/theme'
 
 export default function RootLayout() {
   const scheme = useColorScheme()
@@ -21,7 +21,7 @@ export default function RootLayout() {
     onOpenIntro(() => setTour(true))
     return () => onOpenIntro(null)
   }, [])
-  if (!loaded) return <View style={{ flex: 1, backgroundColor: '#060d09' }} />
+  if (!loaded) return <View style={{ flex: 1, backgroundColor: SKINS[SKIN].dark.bg }} />
   return (
     <AppProviders key={scheme || 'dark'}>
       <Stack

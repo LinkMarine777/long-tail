@@ -10,8 +10,10 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Gecko, T7Mark } from '@/components/icons'
+import { C, SKIN, SKINS } from '@/constants/theme'
 
-const BG = '#060d09',
+// the launch screen's colour (app.json's splash backgroundColor: the skin's dark page)
+const BG = SKINS[SKIN].dark.bg,
   MH = 54, // the mark's height in the middle of the screen
   MW = MH * (70 / 42),
   HH = 25, // the header's mark (components/header.tsx)
@@ -94,7 +96,7 @@ function Runner({ v, path, s0, s1, show, a, b }: { v: Animated.Value; path: Path
               borderRadius: s / 2,
               left: -s / 2,
               top: -s / 2,
-              backgroundColor: f > 0.5 ? '#4bcc00' : '#f9d84a',
+              backgroundColor: f > 0.5 ? C.art.gecko : C.art.tail,
               opacity: Animated.multiply(moving, 0.25 + 0.75 * f),
               transform: [
                 { translateX: at((i + 1) * LAG, path.xs) },

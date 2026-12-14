@@ -218,9 +218,15 @@ function makePR(G0: { current: any }, setCross: (c: null | { x: number; y: numbe
       g.mode = 'pinch'
       g.d0 = dist(t as any)
       g.v0 = { vis: g.c.vis, off: g.c.off }
+      // the candle under the middle of the two fingers stays under them while the view zooms
+      g.mx = Math.max(0, Math.min(g.c.pw, ((t[0] as any).locationX + (t[1] as any).locationX) / 2))
     }
-    const n2 = Math.round(g.v0.vis / (dist(t as any) / g.d0))
-    if (n2 !== g.c.vis) g.c.setView({ n: n2, off: g.v0.off })
+    const n2 = Math.max(12, Math.min(g.c.n, Math.round(g.v0.vis / (dist(t as any) / g.d0))))
+    if (n2 !== g.c.vis) {
+      const f = g.mx / g.c.pw,
+        ic = g.c.n - g.v0.off - g.v0.vis + f * g.v0.vis
+      g.c.setView({ n: n2, off: Math.round(g.c.n - (ic - f * n2) - n2) })
+    }
     return
   }
   if (g.c.tool) return
@@ -391,10 +397,13 @@ export const PriceChart = memo(function PriceChart({
   const n = data.length,
     last = data[n - 1][4]
   // the candles in view
-  const vis = Math.max(Math.min(n, 12), Math.min(n, view.n ?? n)),
-    off = Math.max(0, Math.min(n - vis, view.off)),
+  // the view: how many candle slots across and how far back from the latest; the latest candle can be pulled off the right
+  // edge (empty space ahead, up to 40% of the view) and the first view leaves a little room there
+  const vis = Math.max(Math.min(n, 12), Math.min(n, view.n ?? Math.min(n, 120))),
+    offMin = -Math.floor(vis * 0.4),
+    off = Math.max(offMin, Math.min(n - vis, view.n == null && view.off === 0 ? -Math.max(2, Math.round(vis * 0.06)) : view.off)),
     a = n - off - vis,
-    b = n - off
+    b = Math.min(n, n - off)
   const inV = (i: number) => i >= a && i < b
   let lo = Infinity,
     hi = -Infinity
@@ -926,7 +935,7 @@ export const PriceChart = memo(function PriceChart({
     saveDraws(draws)
   }
   // eslint-disable-next-line react-hooks/refs -- the current view for the touch handlers
-  G0.current.c = { vis, off, cw, tool, place, setView, touch, pick, grab, drag, drop }
+  G0.current.c = { vis, off, cw, n, pw: PW, tool, place, setView, touch, pick, grab, drag, drop }
   const share = async () => {
     try {
       setSnap(true)
@@ -1167,10 +1176,10 @@ export const PriceChart = memo(function PriceChart({
       {/* the zoom buttons: shown for 3 s after a touch (pinch and drag zoom too), reset among them */}
       {zb && !tl && (
         <View style={{ position: 'absolute', left: DW, width: PW, top: H - 44, flexDirection: 'row', justifyContent: 'center', gap: 5 }}>
-          {zb2('M5 12h14', () => setView({ n: Math.min(n, Math.round(vis * 1.4)), off }), 'Zoom out')}
-          {zb2('M12 5v14M5 12h14', () => setView({ n: Math.max(12, Math.round(vis / 1.4)), off }), 'Zoom in')}
+          {zb2('M5 12h14', () => { const n2 = Math.min(n, Math.round(vis * 1.4)); setView({ n: n2, off: Math.round(off - (n2 - vis) / 2) }) }, 'Zoom out')}
+          {zb2('M12 5v14M5 12h14', () => { const n2 = Math.max(12, Math.round(vis / 1.4)); setView({ n: n2, off: Math.round(off + (vis - n2) / 2) }) }, 'Zoom in')}
           {zb2('M15 6l-6 6 6 6', () => setView({ n: vis, off: off + Math.max(1, Math.round(vis / 4)) }), 'Scroll back')}
-          {zb2('M9 6l6 6-6 6', () => setView({ n: vis, off: Math.max(0, off - Math.max(1, Math.round(vis / 4))) }), 'Scroll forward')}
+          {zb2('M9 6l6 6-6 6', () => setView({ n: vis, off: off - Math.max(1, Math.round(vis / 4)) }), 'Scroll forward')}
           {zb2('M4 12a8 8 0 1 0 2.4-5.7M4 4v5h5', () => setView({ n: null, off: 0 }), 'Reset the view')}
         </View>
       )}

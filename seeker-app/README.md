@@ -101,3 +101,12 @@ What it uses that existed before or is entered elsewhere, called like any API:
   numbers to help a phone user decide before a paper trade, and draws them its own way.
 
 Not advice. Paper money only.
+
+## Skins
+
+Every colour that changes with the skin lives in `constants/theme.ts`: `SKINS` holds each skin's dark and light colours and its
+art (the loading light, the gecko, the T7 mark's gradient, the brain's logo and its eight signal-family colours). This build
+wears `SKIN = 'gecko'` (the Long Tail look); `'t7'` is Terminal 7's own blue. Components read `C` and `C.art` when they draw,
+so swapping the skin is one line. Colours that mean the same in every skin (buy green, sell red, CLOBr's orange, CoinGecko's
+own green in its credit line) stay where they are.
+

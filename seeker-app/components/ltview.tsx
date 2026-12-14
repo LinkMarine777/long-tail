@@ -7,8 +7,9 @@ import { C, F } from '@/constants/theme'
 import { Ic, LT_TOOLS, LTK, LTLogo } from '@/components/icons'
 import { Activity, Btn, CgCredit, Chips, Dim, Err, H, KV, Logo, Panel, Row, T, upDn } from '@/components/ui'
 import { useSession } from '@/features/session'
-import { coin, execution, findCoins, launches, ltBot, survival, trending } from '@/utils/api'
-import { grade, GK, KnownTraders, MiniGauge, Pop, Race, Radar, ScanBars, TailGauge } from '@/components/ltfun'
+import { assetsOf, coin, execution, findCoins, launches, ltBot, survival, trending } from '@/utils/api'
+import { grade, KnownTraders, LifeLine, MiniGauge, Pop, Race, Radar, ScanBars, TailGauge } from '@/components/ltfun'
+import { Trot } from '@/components/motion'
 import { ago, pct, usd } from '@/utils/fmt'
 
 // back to the terminal (optionally on a coin), set by the terminal screen
@@ -78,7 +79,7 @@ function Survival() {
     const r = L?.k?.[String(ck.indexOf(dd))]
     return r && r[0] >= 20 ? (100 * r[1]) / r[0] : null
   }
-  const COL = [GK, '#ff8fa3', '#ffb84a', '#6fd0c0', '#5b86ff', '#c08bff', '#9aa6c4']
+  const COL = [C.art.gecko, '#ff8fa3', '#ffb84a', '#6fd0c0', '#5b86ff', '#c08bff', '#9aa6c4']
   const rows = (d?.lps || [])
     .filter((l: any) => l.live?.n >= 50 && at(l.live, +day) != null)
     .map((l: any) => ({ k: l.id, name: l.name, p: at(l.live, +day) as number, n: l.live.n }))
@@ -253,6 +254,10 @@ const nextOdds = (c?: { age?: number; odds?: { d: number; p: number; n: number; 
 const verdict = (p: number) =>
   p >= 30 ? ['LIKELY TO MAKE IT', C.gn] : p >= 10 ? ['COIN FLIP AT BEST', C.am] : ['LONG SHOT', C.rd]
 
+const ageTxt = (d?: number | null) => (d == null ? '' : d < 1 ? Math.max(1, Math.round(d * 24)) + 'h old' : Math.round(d) + 'd old')
+// the study follows launches for 30 days: a coin older than its last checkpoint has already outlived every one of them
+const STUDY_D = 30
+
 function Survive() {
   const nav = useContext(LTNav)
   const [t, setT] = useState(''),
@@ -320,14 +325,27 @@ function Survive() {
                 <T w="b" size={16}>
                   ${c.s}
                 </T>
-                <Dim size={12}>
-                  {c.lpName || 'Solana'} · {c.age != null ? (c.age < 1 ? Math.round(c.age * 24) + 'h' : Math.round(c.age) + 'd') + ' old' : ''}
+                <Dim size={12} numberOfLines={1}>
+                  {c.lpName || 'Solana'}
+                  {c.age != null ? ' · ' + ageTxt(c.age) : ''}
                   {c.mc ? ' · MC ' + usd(c.mc) : ''}
                 </Dim>
               </View>
               <Btn title="Open" size="s" kind="sec" onPress={() => nav.open(c.m)} />
             </Row>
-            {o ? (
+            {(c.age || 0) > STUDY_D && !(c.odds || []).some((x) => x.d > (c.age || 0)) ? (
+              <View style={{ alignItems: 'center', gap: 8, paddingVertical: 6 }}>
+                <Trot w={54} ms={300} />
+                <View style={{ paddingHorizontal: 14, paddingVertical: 6, borderRadius: 14, backgroundColor: C.pn2, borderWidth: 1, borderColor: C.gn }}>
+                  <T w="b" size={12} c={C.gn} style={{ letterSpacing: 0.6 }}>
+                    MADE IT PAST DAY {STUDY_D}
+                  </T>
+                </View>
+                <Dim size={12.5} style={{ textAlign: 'center' }}>
+                  {Math.round(c.age || 0)} days old: past the {STUDY_D} days the study follows a launch, so it has already outlived the odds.
+                </Dim>
+              </View>
+            ) : o ? (
               <>
                 <TailGauge key={c.m} p={o.p} label={'still alive on day ' + o.d} />
                 {v && (
@@ -342,6 +360,14 @@ function Survive() {
                 <Dim size={11.5} style={{ textAlign: 'center' }}>
                   From {o.n.toLocaleString()} launches like it ({o.basis})
                 </Dim>
+                {c.age != null && (c.odds || []).some((x) => x.d > (c.age || 0)) && (
+                  <View style={{ gap: 2 }}>
+                    <Dim size={11} w="s" style={{ letterSpacing: 0.6 }}>
+                      THE ROAD AHEAD · STILL ALIVE AT EACH CHECK
+                    </Dim>
+                    <LifeLine age={c.age} odds={c.odds || []} />
+                  </View>
+                )}
               </>
             ) : (
               <Dim size={13}>Not enough launches like it to give odds yet.</Dim>
@@ -378,28 +404,56 @@ function Survive() {
       />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
         {top.map((a, i) => {
-          const oc = nextOdds(oq[i]?.data)
+          const cd = oq[i]?.data,
+            oc = nextOdds(cd),
+            age = cd?.age ?? null,
+            past = cd && (age || 0) > STUDY_D && !(cd.odds || []).some((x) => x.d > (age || 0))
           return (
             <Pop key={a.id} delay={i * 60}>
               <Pressable
                 onPress={() => setM(a.id)}
                 style={({ pressed }) => ({
-                  width: 104,
-                  padding: 10,
-                  gap: 4,
+                  width: 108,
+                  height: 158,
+                  paddingVertical: 10,
+                  paddingHorizontal: 8,
                   alignItems: 'center',
+                  justifyContent: 'space-between',
                   borderRadius: 16,
                   backgroundColor: C.pn,
-                  borderWidth: pick === a.id ? 2 : 1,
-                  borderColor: pick === a.id ? GK : C.ln2,
+                  borderWidth: 2,
+                  borderColor: pick === a.id ? C.art.gecko : C.ln,
                   transform: [{ scale: pressed ? 0.96 : 1 }],
                 })}
               >
-                {oc ? <MiniGauge p={oc.p} /> : <View style={{ height: 44, justifyContent: 'center' }}><Activity /></View>}
-                <T w="b" size={13} numberOfLines={1}>
-                  ${a.symbol}
-                </T>
-                <Dim size={10.5}>{oc ? 'day ' + oc.d : ' '}</Dim>
+                <Row gap={6} style={{ alignSelf: 'stretch', justifyContent: 'center' }}>
+                  <Logo uri={a.icon} size={22} fallback={a.symbol} />
+                  <T w="b" size={13} numberOfLines={1} style={{ flexShrink: 1 }}>
+                    ${a.symbol}
+                  </T>
+                </Row>
+                <View style={{ height: 50, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' }}>
+                  {oq[i]?.isLoading ? (
+                    <Trot w={30} />
+                  ) : past ? (
+                    <View style={{ alignItems: 'center', gap: 2 }}>
+                      <T w="b" size={15} c={C.gn}>
+                        {STUDY_D}d+
+                      </T>
+                      <Dim size={10}>made it</Dim>
+                    </View>
+                  ) : oc ? (
+                    <MiniGauge p={oc.p} />
+                  ) : (
+                    <Dim size={11}>no odds yet</Dim>
+                  )}
+                </View>
+                <Dim size={10.5} numberOfLines={1}>
+                  {past ? 'past the study' : oc ? 'alive on day ' + oc.d : ' '}
+                </Dim>
+                <Dim size={10.5} numberOfLines={1}>
+                  {ageTxt(age)}
+                </Dim>
               </Pressable>
             </Pop>
           )
@@ -423,6 +477,9 @@ function Scout() {
   const nav = useContext(LTNav)
   const [lp, setLp] = useState('')
   const nl = useQuery({ queryKey: ['launches', lp], queryFn: () => launches(lp), refetchInterval: 60000 })
+  const ms = (nl.data || []).slice(0, 25).map((x) => x.m)
+  const js = useQuery({ queryKey: ['scoutAssets', ms.join(',')], queryFn: () => assetsOf(ms), enabled: ms.length > 0, staleTime: 60000 })
+  const J = new Map((js.data || []).map((a) => [a.id, a]))
   const lt = useQuery({ queryKey: ['ltbot'], queryFn: ltBot, refetchInterval: 120000 })
   const g = lt.data?.wallets?.gate,
     rd = lt.data?.wallets?.rand
@@ -500,30 +557,37 @@ function Scout() {
         />
         {nl.isLoading && <Activity />}
         {!!nl.data?.length && (
-          <Radar key={lp} blips={nl.data.slice(0, 6).map((x) => ({ m: x.m, s: x.s, p: x.alive7?.p ?? null }))} onPick={(mm) => nav.open(mm)} />
+          <Radar key={lp} blips={nl.data.slice(0, 6).map((x) => ({ m: x.m, s: x.s, p: x.alive7?.p ?? null, i: J.get(x.m)?.icon }))} onPick={(mm) => nav.open(mm)} />
         )}
-        {(nl.data || []).slice(0, 25).map((x) => (
-          <Pressable key={x.m} onPress={() => nav.open(x.m)}>
-            <Row style={{ borderTopWidth: 1, borderTopColor: C.ln, paddingTop: 9 }}>
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <T w="b" size={14.5} numberOfLines={1}>
-                  ${x.s}
-                </T>
-                <Dim size={12} numberOfLines={1}>
-                  {x.lpName} · {ago(x.at)} ago · pool {usd(x.liq)}
-                </Dim>
-              </View>
-              {x.alive7 && (
-                <View style={{ alignItems: 'flex-end' }}>
-                  <T w="b" size={14} c={x.alive7.p >= 10 ? C.gn : x.alive7.p >= 3 ? C.am : C.rd}>
-                    {x.alive7.p.toFixed(1)}%
+        {(nl.data || []).slice(0, 25).map((x) => {
+          const j = J.get(x.m),
+            p7 = x.alive7?.p
+          return (
+            <Pressable key={x.m} onPress={() => nav.open(x.m)}>
+              <Row style={{ borderTopWidth: 1, borderTopColor: C.ln, paddingTop: 9 }}>
+                <Logo uri={j?.icon} size={32} fallback={x.s} />
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <T w="b" size={14.5} numberOfLines={1}>
+                    ${x.s}
                   </T>
-                  <Dim size={11}>alive at 7 days</Dim>
+                  <Dim size={12} numberOfLines={1}>
+                    {x.lpName} · {ago(x.at)} ago{j?.holderCount ? ' · ' + j.holderCount.toLocaleString() + ' holders' : ''}
+                  </Dim>
                 </View>
-              )}
-            </Row>
-          </Pressable>
-        ))}
+                <View style={{ alignItems: 'flex-end', gap: 3 }}>
+                  <Dim size={12}>{j?.mcap ? 'MC ' + usd(j.mcap) : 'pool ' + usd(x.liq)}</Dim>
+                  {p7 != null && (
+                    <View style={{ paddingHorizontal: 7, paddingVertical: 2, borderRadius: 8, backgroundColor: C.pn2 }}>
+                      <T w="b" size={10.5} c={p7 >= 10 ? C.gn : p7 >= 3 ? C.am : C.rd}>
+                        {p7 > 0 && p7 < 1 ? '<1' : p7.toFixed(0)}% last a week
+                      </T>
+                    </View>
+                  )}
+                </View>
+              </Row>
+            </Pressable>
+          )
+        })}
       </Panel>
       <Panel>
         <H>For AI agents</H>

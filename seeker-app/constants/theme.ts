@@ -107,13 +107,109 @@ export const T7_LIGHT: typeof DARK = {
   vol: 'rgba(139,147,168,0.45)',
   volUp: 'rgba(42,90,218,0.4)',
 }
-export type Skin = 't7' | 'gecko'
-export const C = { ...DARK, dark: true, skin: 'gecko' as Skin }
-export function applyScheme(s: 'light' | 'dark' | null | undefined, skin: Skin = 'gecko') {
-  const light = s === 'light'
-  const pal = skin === 'gecko' ? (light ? LIGHT : DARK) : light ? T7_LIGHT : T7_DARK
-  Object.assign(C, { ...pal, dark: !light, skin })
+// ---------- SKINS ----------
+// Everything that changes with the skin lives here, so a skin is one object to swap: its dark and light colours above, and
+// its art below (the loading light, the gecko, the T7 mark's colours, the brain's family colours, the accent the brain
+// glows in). Components read C (the colours) and C.art (the art) at draw time; nothing else hard-codes a skin colour.
+// Colours that mean the same in every skin stay where they are: buy green / sell red, CLOBr's orange, medal colours,
+// chart indicators, CoinGecko's own green in its credit line (their brand, not ours).
+export type Fam = 'radar' | 'holders' | 'chart' | 'scores' | 'kols' | 'flow' | 'rising' | 'combo'
+export type Art = {
+  light: string[] // the loading light, tail to head
+  gecko: string // the gecko's body
+  tail: string // its tail
+  mark: [string, string] // the T7 letters' gradient, top to bottom
+  accent: string // the brain's resting glow, the scanner's sweep
+  bmark: [string, string, string] // the brain's logo: outline, network, centre node
+  brain: Record<Fam, string> // the brain's eight signal families
 }
+const GECKO_ART_DARK: Art = {
+  light: ['#1f7a3a', '#3fae2a', '#8dc63f', '#c5f15c', '#f9d84a'],
+  gecko: '#4bcc00',
+  tail: '#f9d84a',
+  mark: ['#b4e06a', '#76b82e'],
+  accent: '#8dc63f',
+  bmark: ['#3fd0a0', '#8dc63f', '#f9d84a'],
+  // the brain in the gecko skin: a meadow, not the site's neon (lime, mint, the tail's yellow, amber, coral, sky, violet, sage)
+  brain: {
+    radar: '#8dc63f',
+    holders: '#3fd0a0',
+    chart: '#f9d84a',
+    scores: '#ffa94d',
+    kols: '#ff86a8',
+    flow: '#5ec8f2',
+    rising: '#b48cff',
+    combo: '#9fb8a5',
+  },
+}
+const GECKO_ART_LIGHT: Art = {
+  light: ['#2f8a2a', '#4b8a1b', '#6fb52c', '#a8c94a', '#d99a00'],
+  gecko: '#3a9e00',
+  tail: '#d99a00',
+  mark: ['#6fb52c', '#3f8a1f'],
+  accent: '#4b8a1b',
+  bmark: ['#0f8f6c', '#4b8a1b', '#d99a00'],
+  brain: {
+    radar: '#4b8a1b',
+    holders: '#0f8f6c',
+    chart: '#a8860b',
+    scores: '#c4650a',
+    kols: '#c23d6a',
+    flow: '#1d7fb0',
+    rising: '#7a4fd6',
+    combo: '#5d7463',
+  },
+}
+// Terminal 7's own art (terminal7.xyz): its blue -> amber light, the site's family colours
+const T7_ART_DARK: Art = {
+  light: ['#4a7aff', '#6a72ff', '#9a6bff', '#ff8fa3', '#ffb84a'],
+  gecko: '#4bcc00',
+  tail: '#f9d84a',
+  mark: ['#8fb0ff', '#3a64ee'],
+  accent: '#4a7aff',
+  bmark: ['#5b86ff', '#8dc63f', '#ffd23f'],
+  brain: {
+    radar: '#4a7aff',
+    holders: '#22d3ee',
+    chart: '#a78bfa',
+    scores: '#f5b342',
+    kols: '#f472b6',
+    flow: '#2dd4bf',
+    rising: '#fb923c',
+    combo: '#94a3b8',
+  },
+}
+const T7_ART_LIGHT: Art = {
+  ...T7_ART_DARK,
+  light: ['#2a5ada', '#4a52d8', '#7a4fd6', '#d6506a', '#c98a00'],
+  mark: ['#4a7aff', '#2a5ada'],
+  accent: '#2a5ada',
+  brain: {
+    radar: '#2a5ada',
+    holders: '#0891b2',
+    chart: '#7c3aed',
+    scores: '#b7791f',
+    kols: '#db2777',
+    flow: '#0f9488',
+    rising: '#ea580c',
+    combo: '#475569',
+  },
+}
+export type Skin = 't7' | 'gecko'
+export const SKINS: Record<Skin, { name: string; dark: typeof DARK; light: typeof DARK; art: { dark: Art; light: Art } }> = {
+  gecko: { name: 'Long Tail (gecko)', dark: DARK, light: LIGHT, art: { dark: GECKO_ART_DARK, light: GECKO_ART_LIGHT } },
+  t7: { name: 'Terminal 7', dark: T7_DARK, light: T7_LIGHT, art: { dark: T7_ART_DARK, light: T7_ART_LIGHT } },
+}
+// the skin this build wears
+export const SKIN: Skin = 'gecko'
+export const C = { ...DARK, dark: true, skin: SKIN as Skin, art: GECKO_ART_DARK }
+export function applyScheme(s: 'light' | 'dark' | null | undefined, skin: Skin = SKIN) {
+  const light = s === 'light',
+    k = SKINS[skin]
+  Object.assign(C, { ...(light ? k.light : k.dark), dark: !light, skin, art: light ? k.art.light : k.art.dark })
+}
+// a brain family's colour in the current skin
+export const famC = (f?: string) => (C.art.brain as Record<string, string>)[f || ''] || C.dim
 // Geist, the site's font, one family per weight (Android ignores fontWeight on custom fonts)
 export const F = {
   r: 'Geist',

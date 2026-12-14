@@ -370,15 +370,16 @@ export async function brainTop(win: '1h' | '4h' | '24h') {
   }
   return (await req<any>('/brain?top=24h')).top || []
 }
-export const FAM: Record<string, [string, string]> = {
-  radar: ['Launch radar', '#4a7aff'],
-  holders: ['Holders', '#22d3ee'],
-  chart: ['Chart', '#a78bfa'],
-  scores: ['Scores', '#f5b342'],
-  kols: ['Known traders', '#f472b6'],
-  flow: ['Money flow', '#2dd4bf'],
-  rising: ['Rising', '#fb923c'],
-  combo: ['Combos', '#94a3b8'],
+// the brain's signal families (their colours are the skin's: constants/theme.ts famC)
+export const FAM: Record<string, string> = {
+  radar: 'Launch radar',
+  holders: 'Holders',
+  chart: 'Chart',
+  scores: 'Scores',
+  kols: 'Known traders',
+  flow: 'Money flow',
+  rising: 'Rising',
+  combo: 'Combos',
 }
 export const survival = () => req<any>('/survival')
 export const execution = (w: string) => req<any>('/execution/' + w)
