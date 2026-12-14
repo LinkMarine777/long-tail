@@ -193,7 +193,8 @@ export default function Terminal() {
       style={{
         height: 30,
         minWidth: 30,
-        paddingHorizontal: 7,
+        paddingHorizontal: 6,
+        flexShrink: 1,
         borderRadius: 8,
         borderWidth: 1,
         borderColor: act ? C.ac : C.ln2,
@@ -244,8 +245,11 @@ export default function Terminal() {
           </LTNav.Provider>
         </Animated.View>
       )}
+      {/* the terminal stays mounted under a Long Tail page (chart and dock keep their state), in a plain View: display none on
+          the animated ScrollView itself was ignored on Android, so it kept half the screen below the page (the black box) */}
+      <View style={view !== 'term' ? { display: 'none' } : { flex: 1 }}>
       <Animated.ScrollView
-        style={view !== 'term' ? { display: 'none' } : { opacity: fade }}
+        style={{ flex: 1, opacity: fade }}
         contentContainerStyle={{ paddingBottom: 110 + ins.bottom }}
         refreshControl={<RefreshControl refreshing={false} onRefresh={refresh} tintColor={C.dim} />}
       >
@@ -349,7 +353,7 @@ export default function Terminal() {
         {/* the chart */}
         <View style={{ borderTopWidth: 1, borderTopColor: C.ln, backgroundColor: C.pn }}>
           {/* one row, every button visible, like the site's chart on a phone */}
-          <View style={{ flexDirection: 'row', gap: 5, paddingHorizontal: 10, paddingVertical: 9, alignItems: 'center' }}>
+          <View style={{ flexDirection: 'row', gap: 4, paddingHorizontal: 8, paddingVertical: 9, alignItems: 'center' }}>
             {tb(
               <>
                 <T w="m" size={12}>
@@ -574,6 +578,7 @@ export default function Terminal() {
           </Dim>
         </View>
       </Animated.ScrollView>
+      </View>
 
       {/* the floating bar: BUY + the four Long Tail tools */}
       <View
