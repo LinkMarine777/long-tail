@@ -234,13 +234,13 @@ export function Btn({
         style,
       ]}
     >
-      {busy ? (
-        <Trot w={size === 'l' ? 30 : 24} ms={180} />
-      ) : (
+      {/* busy: the words stay (so it still says what it does), the gecko trots beside them */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        {busy && <Trot w={size === 'l' ? 28 : 22} ms={260} c={kind === 'sec' || kind === 'ghost' ? undefined : fg} />}
         <T w="b" size={size === 'l' ? 16 : 13} c={fg}>
           {title}
         </T>
-      )}
+      </View>
     </Pressable>
   )
 }

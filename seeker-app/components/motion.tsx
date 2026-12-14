@@ -49,7 +49,7 @@ export function Light({ h = 2, style }: { h?: number; style?: ViewStyle }) {
 
 // the gecko running: one stride drawn as 8 frames, shown in turn (a walk, not a slide); w = its length
 const FR = 8
-export function Trot({ w = 26, ms = 300 }: { w?: number; ms?: number }) {
+export function Trot({ w = 26, ms = 300, c }: { w?: number; ms?: number; c?: string }) {
   const [s] = useState(() => new Animated.Value(0))
   useEffect(() => {
     if (still) return
@@ -57,10 +57,10 @@ export function Trot({ w = 26, ms = 300 }: { w?: number; ms?: number }) {
     a.start()
     return () => a.stop()
   }, [s, ms])
-  return <Stride w={w} s={s} />
+  return <Stride w={w} s={s} c={c} />
 }
 // the stride's frames for a value running 0 -> 1 (one stride) that something else drives
-export function Stride({ w, s }: { w: number; s: Animated.Value }) {
+export function Stride({ w, s, c }: { w: number; s: Animated.Value; c?: string }) {
   return (
     <View style={{ width: w, height: w / 2 }}>
       {Array.from({ length: FR }, (_, i) => {
@@ -72,7 +72,7 @@ export function Stride({ w, s }: { w: number; s: Animated.Value }) {
         const op = still ? (i === 0 ? 1 : 0) : s.interpolate({ inputRange: ins, outputRange: out })
         return (
           <Animated.View key={i} style={{ position: 'absolute', opacity: op as any }}>
-            <Gecko w={w} ph={i / FR} />
+            <Gecko w={w} ph={i / FR} c={c} />
           </Animated.View>
         )
       })}
@@ -105,11 +105,11 @@ export function GeckoRun({ style, gw = 28 }: { style?: ViewStyle; gw?: number })
   const [t] = useState(() => new Animated.Value(0))
   useEffect(() => {
     if (still || !w) return
-    const a = Animated.loop(Animated.timing(t, { toValue: 1, duration: 2200, easing: Easing.linear, useNativeDriver: true }))
+    const a = Animated.loop(Animated.timing(t, { toValue: 1, duration: 1900, easing: Easing.linear, useNativeDriver: true }))
     a.start()
     return () => a.stop()
   }, [w, t])
-  const seg = Math.max(60, w * 0.42)
+  const seg = Math.max(50, w * 0.3)
   const H = gw / 2
   // the gecko's tail tip runs from off the left edge to off the right; the trail ends right at it
   const tip = t.interpolate({ inputRange: [0, 1], outputRange: [-gw, w + seg] })

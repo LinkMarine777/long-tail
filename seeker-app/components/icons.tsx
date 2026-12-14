@@ -149,10 +149,10 @@ export function GeckoParts({
   )
 }
 
-export function Gecko({ w = 80, pose = 'a', ph }: { w?: number; pose?: 'a' | 'b'; ph?: number }) {
+export function Gecko({ w = 80, pose = 'a', ph, c }: { w?: number; pose?: 'a' | 'b'; ph?: number; c?: string }) {
   return (
     <Svg width={w} height={w / 2} viewBox="0 0 40 20">
-      <GeckoParts pose={pose} ph={ph} />
+      <GeckoParts pose={pose} ph={ph} {...(c ? { c, tail: c } : {})} />
     </Svg>
   )
 }
