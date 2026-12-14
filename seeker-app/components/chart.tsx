@@ -7,7 +7,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import * as Sharing from 'expo-sharing'
 import { memo, useEffect, useRef, useState } from 'react'
-import { LayoutChangeEvent, PanResponder, Pressable, ScrollView, View } from 'react-native'
+import { LayoutChangeEvent, Modal, PanResponder, Pressable, ScrollView, TextInput, View } from 'react-native'
 import { captureRef } from 'react-native-view-shot'
 import Svg, { Circle, ClipPath, Defs, G, Line, LinearGradient, Path, Rect, Stop, Text as SvgText } from 'react-native-svg'
 import { C, F } from '@/constants/theme'
@@ -59,20 +59,65 @@ export type LiqMap = {
 export type Marks = { big?: [number, number, number][]; pay?: [number, number][]; real?: [number][]; t7?: any[] }
 export const PANE_H = 78
 
-// drawings: each point = [candle time (s), price], so they stay put through zooms, timeframes and Price / MC; kept per coin
-export type DK = 'trend' | 'ray' | 'hl' | 'vl' | 'fib' | 'rect' | 'meas' | 'long' | 'short'
-export type Draw = { k: DK; p: [number, number][] }
+// drawings (as the site's chart, terminal/lab.html DRAW: the same tools in TradingView's order, a column on the chart's left
+// that folds behind a tab in the bottom-left corner). Each point = [candle time (s), price], so they stay put through zooms,
+// timeframes and Price / MC; kept per coin. n = taps (0 = a path: taps until Done)
+export type DK =
+  | 'segment' | 'ray' | 'hl' | 'hray' | 'vl' | 'chan' | 'pchan' | 'fib' | 'fan' | 'rect' | 'path' | 'long' | 'short' | 'text' | 'meas'
+export type Draw = { k: DK; p: [number, number][]; c?: string; t?: string }
 const TOOLS: [DK, string, number][] = [
-  ['trend', 'Trend line', 2],
+  ['segment', 'Trend line', 2],
   ['ray', 'Ray', 2],
-  ['hl', 'Horizontal', 1],
-  ['vl', 'Vertical', 1],
-  ['fib', 'Fib', 2],
+  ['hl', 'Horizontal line', 1],
+  ['hray', 'Horizontal ray', 1],
+  ['vl', 'Vertical line', 1],
+  ['chan', 'Parallel channel', 3],
+  ['pchan', 'Price channel', 3],
+  ['fib', 'Fib retracement', 2],
+  ['fan', 'Pitchfan', 3],
   ['rect', 'Rectangle', 2],
-  ['meas', 'Measure', 2],
-  ['long', 'Long', 2],
-  ['short', 'Short', 2],
+  ['path', 'Path', 0],
+  ['long', 'Long position: entry, target, stop', 3],
+  ['short', 'Short position: entry, target, stop', 3],
+  ['text', 'Text', 1],
+  ['meas', 'Measure: % move and time', 2],
 ]
+const DCOL = ['#4a7aff', '#8dc63f', '#ffc23d', '#ff5a62', '#c084fc', '#2dd4bf', '#f4f7f0']
+// the tools' icons, the site's (24 px, stroke 1.7)
+const TI: Record<string, string> = {
+  segment: 'M6 18L18 6|c5,19|c19,5',
+  ray: 'M6 18L21 3|c5,19',
+  hl: 'M2 12h20|c12,12',
+  hray: 'M7 12h15|c5,12',
+  vl: 'M12 2v20|c12,12',
+  chan: 'M3 14L14 3M10 21L21 10',
+  pchan: 'M3 17L17 5M7 21L21 9|dM5 19L19 7',
+  fib: 'M3 4h18M3 9h18M3 13h18M3 20h18|dM6 20L18 4',
+  fan: 'M4 20L21 4M4 20L21 11M4 20L13 3|c4,20',
+  rect: 'M4 6h16v12H4z',
+  path: 'M3 19l5-7 5 4 7-10M16 6h4v4',
+  long: 'M4 4h16v8H4zM4 12h16v8H4zM12 10V5M9.5 7.5L12 5l2.5 2.5',
+  short: 'M4 12h16v8H4zM4 4h16v8H4zM12 14v5M9.5 16.5L12 19l2.5-2.5',
+  text: 'M5 6V4h14v2M12 4v16M9 20h6',
+  meas: 'M3.5 16.6L16.6 3.5l3.9 3.9L7.4 20.5zM6.9 13.2l1.7 1.7M9.4 10.7l1.2 1.2M11.9 8.2l1.7 1.7M14.4 5.7l1.2 1.2',
+  hide: 'M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z|c12,12,2.6',
+  clr: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6',
+  undo: 'M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3',
+}
+function TIcon({ k, c, size = 18 }: { k: string; c: string; size?: number }) {
+  const parts = (TI[k] || '').split('|')
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      {parts.map((q, i) =>
+        q[0] === 'c' ? (
+          <Circle key={i} cx={+q.slice(1).split(',')[0]} cy={+q.split(',')[1]} r={+(q.split(',')[2] || 1.8)} stroke={c} strokeWidth={1.7} fill="none" />
+        ) : (
+          <Path key={i} d={q[0] === 'd' ? q.slice(1) : q} stroke={c} strokeWidth={1.7} fill="none" strokeLinecap="round" strokeLinejoin="round" strokeDasharray={q[0] === 'd' ? '2 2.5' : undefined} />
+        ),
+      )}
+    </Svg>
+  )
+}
 const FIB = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1]
 const dist = (t: any[]) => (t.length > 1 ? Math.hypot(t[0].pageX - t[1].pageX, t[0].pageY - t[1].pageY) : 1)
 
@@ -140,6 +185,7 @@ function makePR(G0: { current: any }, setCross: (c: null | { x: number; y: numbe
   g.y0 = e.nativeEvent.locationY
   g.v0 = { vis: g.c.vis, off: g.c.off }
   g.mode = t.length > 1 ? 'pinch' : 'idle'
+  g.c.touch?.()
   g.d0 = dist(t as any)
   clearTimeout(g.lp)
   if (!g.c.tool && t.length < 2)
@@ -219,6 +265,7 @@ export const PriceChart = memo(function PriceChart({
   marks,
   t7 = [],
   id = '',
+  snapRef,
 }: {
   data: Candle[]
   height?: number
@@ -234,6 +281,7 @@ export const PriceChart = memo(function PriceChart({
   marks?: Marks | null
   t7?: string[]
   id?: string
+  snapRef?: { current: null | (() => void) }
 }) {
   const [w, setW] = useState(0)
   const onL = (e: LayoutChangeEvent) => setW(e.nativeEvent.layout.width)
@@ -243,7 +291,20 @@ export const PriceChart = memo(function PriceChart({
   const [cross, setCross] = useState<null | { x: number; y: number }>(null)
   const [tools, setTools] = useState(false)
   const [tool, setTool] = useState<DK | null>(null)
-  const [pend, setPend] = useState<[number, number] | null>(null)
+  const [pend, setPend] = useState<[number, number][]>([])
+  const [dcol, setDcol] = useState(DCOL[0])
+  const [zb, setZb] = useState(false)
+  const [smenu, setSmenu] = useState(false)
+  const [cdOn, setCdOn] = useState(false)
+  const [txt, setTxt] = useState<null | [number, number]>(null)
+  const [txtV, setTxtV] = useState('')
+  const zt = useRef<any>(null)
+  const [now, setNow] = useState(0)
+  useEffect(() => {
+    if (!cdOn) return
+    const t = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(t)
+  }, [cdOn])
   const [dr, setDr] = useState<{ id: string; l: Draw[] }>({ id: '', l: [] })
   const draws = dr.id === id ? dr.l : []
   const [hide, setHide] = useState(false)
@@ -276,7 +337,8 @@ export const PriceChart = memo(function PriceChart({
     )
   const AX = 62,
     TB = 22,
-    PW = Math.max(10, w - AX),
+    DW = tools ? 38 : 0,
+    PW = Math.max(10, w - DW - AX),
     H = height - TB,
     VH = Math.round(H * 0.2)
   const n = data.length,
@@ -596,77 +658,127 @@ export const PriceChart = memo(function PriceChart({
     return i < 0 ? -9999 : X(i)
   }
   const fx = (v: number) => lab(v)
-  const tag = (x: number, yy: number, txt: string, c: string, anchor: 'start' | 'end' = 'start') => (
-    <SvgText x={x} y={yy} fill={c} fontSize={10} fontFamily={F.s} textAnchor={anchor}>
-      {txt}
-    </SvgText>
+  const tag = (x: number, yy: number, txt2: string, bg: string) => (
+    <G>
+      <Rect x={x} y={yy - 8} width={txt2.length * 6 + 10} height={16} rx={3} fill={bg} />
+      <SvgText x={x + 5} y={yy + 4} fill="#fff" fontSize={10.5} fontFamily={F.s}>
+        {txt2}
+      </SvgText>
+    </G>
   )
+  // a line's price at another candle (channels)
+  const along = (q1: [number, number], q2: [number, number], t: number) => {
+    const i1 = idx(q1[0]),
+      i2 = idx(q2[0]),
+      it = idx(t)
+    return q1[1] + ((q2[1] - q1[1]) * (it - i1)) / (i2 - i1 || 1)
+  }
   const drawOne = (d: Draw, j: number) => {
-    const c = C.dark ? '#f4f7f0' : '#1b2a14'
-    const [p1, p2] = d.p
-    const x1 = xt(p1[0]),
-      y1 = y(p1[1] * k)
-    if (d.k === 'hl')
+    const col = d.c || DCOL[0]
+    const P2 = d.p.map(([t, v]) => [xt(t), y(v * k)] as [number, number])
+    const [p1, p2, p3] = d.p
+    const [x1, y1] = P2[0]
+    const ln = (xa: number, ya: number, xb: number, yb: number, key: string, da?: string) => (
+      <Line key={key} x1={xa} y1={ya} x2={xb} y2={yb} stroke={col} strokeWidth={1.5} strokeDasharray={da} />
+    )
+    if (d.k === 'hl') return <G key={'dr' + j}>{ln(0, y1, PW, y1, 'a')}</G>
+    if (d.k === 'hray') return <G key={'dr' + j}>{ln(x1, y1, PW, y1, 'a')}</G>
+    if (d.k === 'vl') return <G key={'dr' + j}>{ln(x1, 0, x1, H, 'a')}</G>
+    if (d.k === 'text')
       return (
         <G key={'dr' + j}>
-          <Line x1={0} x2={PW} y1={y1} y2={y1} stroke={C.ac2} strokeWidth={1.4} />
-          {tag(PW - 4, y1 - 3, fx(p1[1] * k), C.ac2, 'end')}
+          <Rect x={x1} y={y1 - 20} width={(d.t || '').length * 7 + 12} height={20} rx={4} fill={col} opacity={0.85} />
+          <SvgText x={x1 + 6} y={y1 - 6} fill="#fff" fontSize={12} fontFamily={F.s}>
+            {d.t}
+          </SvgText>
         </G>
       )
-    if (d.k === 'vl') return <Line key={'dr' + j} x1={x1} x2={x1} y1={0} y2={H} stroke={C.ac2} strokeWidth={1.4} />
+    if (d.k === 'path')
+      return <Path key={'dr' + j} d={P2.map(([x, yy], i) => (i ? 'L' : 'M') + x + ' ' + yy).join(' ')} stroke={col} strokeWidth={1.5} fill="none" />
     if (!p2) return null
-    const x2 = xt(p2[0]),
-      y2 = y(p2[1] * k),
-      v1 = p1[1] * k,
-      v2 = p2[1] * k
-    if (d.k === 'trend') return <Line key={'dr' + j} x1={x1} y1={y1} x2={x2} y2={y2} stroke={c} strokeWidth={1.6} />
+    const [x2, y2] = P2[1]
+    if (d.k === 'segment') return <G key={'dr' + j}>{ln(x1, y1, x2, y2, 'a')}</G>
     if (d.k === 'ray') {
       const sl = (y2 - y1) / (x2 - x1 || 1),
         xe = x2 >= x1 ? PW : 0
-      return <Line key={'dr' + j} x1={x1} y1={y1} x2={xe} y2={y1 + sl * (xe - x1)} stroke={c} strokeWidth={1.6} />
+      return <G key={'dr' + j}>{ln(x1, y1, xe, y1 + sl * (xe - x1), 'a')}</G>
     }
     if (d.k === 'rect')
-      return <Rect key={'dr' + j} x={Math.min(x1, x2)} y={Math.min(y1, y2)} width={Math.abs(x2 - x1)} height={Math.abs(y2 - y1)} fill="rgba(124,92,255,.14)" stroke="#a78bfa" strokeWidth={1.2} />
+      return <Rect key={'dr' + j} x={Math.min(x1, x2)} y={Math.min(y1, y2)} width={Math.abs(x2 - x1)} height={Math.abs(y2 - y1)} fill={col + '22'} stroke={col} strokeWidth={1} />
     if (d.k === 'fib')
       return (
         <G key={'dr' + j}>
           {FIB.map((f) => {
-            const v = v2 + (v1 - v2) * f,
+            const v = (p2[1] + (p1[1] - p2[1]) * f) * k,
               yy = y(v)
             return (
               <G key={f}>
-                <Line x1={Math.min(x1, x2)} x2={PW} y1={yy} y2={yy} stroke={f === 0.618 || f === 0.5 ? C.am : C.dim} strokeWidth={1} />
-                {tag(Math.min(x1, x2) + 3, yy - 3, f + ' · ' + fx(v), f === 0.618 || f === 0.5 ? C.am : C.dim)}
+                <Line x1={Math.min(x1, x2)} x2={PW} y1={yy} y2={yy} stroke={col} strokeWidth={1} opacity={f === 0.5 || f === 0.618 ? 1 : 0.6} />
+                <SvgText x={Math.min(x1, x2) + 3} y={yy - 3} fill={col} fontSize={10} fontFamily={F.s}>
+                  {f + ' (' + fx(v) + ')'}
+                </SvgText>
               </G>
             )
           })}
         </G>
       )
     if (d.k === 'meas') {
-      const ch = (v2 / v1 - 1) * 100,
-        bars = Math.abs(idx(p2[0]) - idx(p1[0]))
+      const ch = (p2[1] / p1[1] - 1) * 100,
+        bars = Math.abs(idx(p2[0]) - idx(p1[0])),
+        c2 = ch >= 0 ? C.gn : C.rd
       return (
         <G key={'dr' + j}>
           <Rect x={Math.min(x1, x2)} y={Math.min(y1, y2)} width={Math.abs(x2 - x1)} height={Math.abs(y2 - y1)} fill={ch >= 0 ? 'rgba(62,224,138,.14)' : 'rgba(255,90,98,.14)'} />
-          <Line x1={x1} y1={y1} x2={x2} y2={y2} stroke={ch >= 0 ? C.gn : C.rd} strokeWidth={1.4} />
-          {tag((x1 + x2) / 2, Math.min(y1, y2) - 4, (ch >= 0 ? '+' : '') + ch.toFixed(2) + '% · ' + bars + ' bars', ch >= 0 ? C.gn : C.rd, 'start')}
+          <Line x1={x1} y1={y1} x2={x2} y2={y2} stroke={c2} strokeWidth={1.4} />
+          {tag(Math.min(x1, x2), Math.min(y1, y2) - 12, (ch >= 0 ? '+' : '') + ch.toFixed(2) + '% · ' + bars + ' bars', ch >= 0 ? '#1f9d4c' : '#c42a42')}
         </G>
       )
     }
-    // long / short: entry, target; the stop at half the target's distance on the other side (2 : 1)
-    const st = v1 - (v2 - v1) / 2,
-      ys = y(st),
-      xr = Math.min(PW, Math.max(x1, x2) + 60),
-      xl = Math.min(x1, x2)
-    const tp = (v2 / v1 - 1) * 100,
-      sl = (st / v1 - 1) * 100
+    if (d.k === 'long' || d.k === 'short') {
+      // as the site: entry, target, stop; % from the entry (a short's falling target is a gain), R:R once the stop is in
+      const lg = d.k === 'long',
+        e = p1[1],
+        pc = (v: number) => ((v - e) / e) * 100 * (lg ? 1 : -1),
+        f2 = (v: number) => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(2) + '%',
+        xr = Math.max(x2, P2[2]?.[0] ?? x2, x1 + 60),
+        y3 = P2[2]?.[1]
+      return (
+        <G key={'dr' + j}>
+          <Rect x={x1} y={Math.min(y1, y2)} width={xr - x1} height={Math.abs(y2 - y1)} fill="rgba(57,255,106,.16)" />
+          {y3 != null && <Rect x={x1} y={Math.min(y1, y3)} width={xr - x1} height={Math.abs(y3 - y1)} fill="rgba(255,51,85,.16)" />}
+          <Line x1={x1} x2={xr} y1={y1} y2={y1} stroke="#c9d3ee" strokeWidth={1} />
+          {tag(x1 + 4, y2, 'Target ' + f2(pc(p2[1])), '#1f9d4c')}
+          {p3 && y3 != null && tag(x1 + 4, y3, 'Stop ' + f2(pc(p3[1])), '#c42a42')}
+          {tag(x1 + 4, y1, (lg ? 'Long' : 'Short') + (p3 ? ' · R:R ' + (Math.abs(pc(p2[1])) / Math.max(1e-9, Math.abs(pc(p3[1])))).toFixed(2) : ''), '#2a3550')}
+        </G>
+      )
+    }
+    if (!p3) return <G key={'dr' + j}>{ln(x1, y1, x2, y2, 'a')}</G>
+    const [x3, y3] = P2[2]
+    if (d.k === 'fan') {
+      // the pitchfan: from the first point through the middle of the other two, with a line through each
+      const mx = (x2 + x3) / 2,
+        my = (y2 + y3) / 2,
+        sl = (my - y1) / (mx - x1 || 1)
+      return (
+        <G key={'dr' + j}>
+          {ln(x1, y1, PW, y1 + sl * (PW - x1), 'a')}
+          {ln(x2, y2, PW, y2 + sl * (PW - x2), 'b')}
+          {ln(x3, y3, PW, y3 + sl * (PW - x3), 'c')}
+          {ln(x2, y2, x3, y3, 'd', '3 3')}
+        </G>
+      )
+    }
+    // parallel / price channel: the line through the first two, the same line through the third (+ the middle dashed)
+    const off2 = p3[1] - along(p1, p2, p3[0]),
+      ya = y((p1[1] + off2) * k),
+      yb = y((p2[1] + off2) * k)
     return (
       <G key={'dr' + j}>
-        <Rect x={xl} y={Math.min(y1, y2)} width={xr - xl} height={Math.abs(y2 - y1)} fill="rgba(62,224,138,.16)" />
-        <Rect x={xl} y={Math.min(y1, ys)} width={xr - xl} height={Math.abs(ys - y1)} fill="rgba(255,90,98,.16)" />
-        <Line x1={xl} x2={xr} y1={y1} y2={y1} stroke={C.ink} strokeWidth={1.2} />
-        {tag(xl + 3, y2 + (y2 < y1 ? 12 : -4), 'Target ' + (tp >= 0 ? '+' : '') + tp.toFixed(1) + '%', C.gn)}
-        {tag(xl + 3, ys + (ys < y1 ? 12 : -4), 'Stop ' + (sl >= 0 ? '+' : '') + sl.toFixed(1) + '% · R:R 2', C.rd)}
+        <Path d={`M${x1} ${y1} L${x2} ${y2} L${x2} ${yb} L${x1} ${ya} Z`} fill={col + '18'} />
+        {ln(x1, y1, x2, y2, 'a')}
+        {ln(x1, ya, x2, yb, 'b')}
+        {d.k === 'pchan' && ln(x1, (y1 + ya) / 2, x2, (y2 + yb) / 2, 'c', '4 4')}
       </G>
     )
   }
@@ -695,20 +807,25 @@ export const PriceChart = memo(function PriceChart({
     if (!tool) return
     const i = Math.max(a, Math.min(b - 1, Math.round(a + (x - cw / 2) / cw))),
       pt: [number, number] = [ts(data[i]), yv(yy) / (k || 1)]
-    const need = TOOLS.find((t2) => t2[0] === tool)?.[2] || 2
-    if (need === 1) {
-      saveDraws([...draws, { k: tool, p: [pt] }])
-      setTool(null)
-    } else if (!pend) setPend(pt)
-    else {
-      saveDraws([...draws, { k: tool, p: [pend, pt] }])
-      setPend(null)
-      setTool(null)
+    const need = TOOLS.find((t2) => t2[0] === tool)?.[2] ?? 2
+    if (tool === 'text') {
+      setTxt(pt)
+      return
     }
+    const pts = [...pend, pt]
+    if (need && pts.length >= need) {
+      saveDraws([...draws, { k: tool, p: pts, c: dcol }])
+      setPend([])
+      setTool(null)
+    } else setPend(pts)
+  }
+  const touch = () => {
+    setZb(true)
+    clearTimeout(zt.current)
+    zt.current = setTimeout(() => setZb(false), 3000)
   }
   // eslint-disable-next-line react-hooks/refs -- the current view for the touch handlers
-  G0.current.c = { vis, off, cw, tool, place, setView }
-  const zoomed = view.n != null || view.off > 0
+  G0.current.c = { vis, off, cw, tool, place, setView, touch }
   const share = async () => {
     try {
       setSnap(true)
@@ -720,83 +837,227 @@ export const PriceChart = memo(function PriceChart({
       setSnap(false)
     }
   }
-  const btn = (child: any, on: () => void, act?: boolean, lbl?: string) => (
+  // the toolbar's camera button (app/index.tsx) takes the picture through this
+  // eslint-disable-next-line react-hooks/refs -- set for the button's tap, never read while drawing
+  if (snapRef) snapRef.current = share
+  const sq = (child: any, on: () => void, act: boolean, lbl: string, key?: string) => (
     <Pressable
+      key={key || lbl}
       onPress={on}
-      hitSlop={6}
       accessibilityLabel={lbl}
-      style={{
-        minWidth: 30,
-        height: 28,
-        paddingHorizontal: 7,
-        borderRadius: 8,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: act ? C.on : C.glass,
-        borderWidth: 1,
-        borderColor: act ? C.ac : C.ln2,
-      }}
+      style={{ width: 30, height: 30, borderRadius: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: act ? C.on : 'transparent' }}
     >
-      {typeof child === 'string' ? (
-        <T w="s" size={11.5} c={act ? C.ac2 : C.txt2}>
-          {child}
-        </T>
-      ) : (
-        child
-      )}
+      {child}
     </Pressable>
   )
-  const ico = (d: string) => (
-    <Svg width={16} height={16} viewBox="0 0 24 24">
-      <Path d={d} stroke={C.txt2} strokeWidth={2} fill="none" strokeLinecap="round" strokeLinejoin="round" />
-    </Svg>
+  const zb2 = (d: string, on: () => void, lbl: string) => (
+    <Pressable
+      key={lbl}
+      onPress={() => {
+        on()
+        touch()
+      }}
+      accessibilityLabel={lbl}
+      style={{ width: 30, height: 30, borderRadius: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(26,36,68,.85)' }}
+    >
+      <Svg width={16} height={16} viewBox="0 0 24 24">
+        <Path d={d} stroke="#c9d3ee" strokeWidth={2} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      </Svg>
+    </Pressable>
   )
-  const need = tool ? TOOLS.find((t2) => t2[0] === tool)?.[2] || 2 : 0
+  const tl = tool ? TOOLS.find((t2) => t2[0] === tool) : null
+  const ck = (on: boolean) => (on ? '✓  ' : '    ')
   const overlay = (
     <>
-      <View style={{ position: 'absolute', left: 6, top: cross ? 24 : 6, flexDirection: 'row', gap: 5 }}>
-        {btn(ico('M4 20l4-1 11-11-3-3L5 16zM14 6l3 3'), () => {
-          setTools(!tools)
-          setTool(null)
-          setPend(null)
-        }, tools, 'Drawing tools')}
-        {/* eslint-disable-next-line react-hooks/refs -- the picture is taken on the tap, not during render */}
-        {btn(ico('M4 8h3l2-3h6l2 3h3v11H4zM12 17a4 4 0 100-8 4 4 0 000 8z'), () => void share(), false, 'Share a picture of the chart')}
-        {zoomed && btn(ico('M4 12a8 8 0 108-8M4 4v5h5'), () => setView({ n: null, off: 0 }), false, 'Reset the view')}
-      </View>
+      {/* the drawing tools: a column on the chart's left, as the site's */}
       {tools && (
-        <View style={{ position: 'absolute', left: 6, right: 6, top: 40 }}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 5 }}>
-            {TOOLS.map(([t2, nm]) =>
-              btn(nm, () => {
-                setTool(tool === t2 ? null : t2)
-                setPend(null)
-              }, tool === t2, nm),
-            )}
-            {btn('Undo', () => saveDraws(draws.slice(0, -1)), false, 'Undo the last drawing')}
-            {btn('Clear', () => saveDraws([]), false, 'Clear every drawing')}
-            {btn(hide ? 'Show' : 'Hide', () => setHide(!hide), hide, 'Hide drawings')}
-          </ScrollView>
-          {tool && (
-            <T size={11.5} c={C.ac2} style={{ marginTop: 4 }}>
-              {need === 1 ? 'Tap the chart to place it' : pend ? 'Now tap the second point' : 'Tap the first point'}
+        <ScrollView style={{ position: 'absolute', left: 0, top: 0, width: 38, height: H, backgroundColor: C.pn2 }} contentContainerStyle={{ alignItems: 'center', gap: 2, paddingVertical: 4 }}>
+          {TOOLS.map(([t2, nm]) =>
+            sq(<TIcon k={t2} c={tool === t2 ? C.ac2 : C.txt2} />, () => {
+              setTool(tool === t2 ? null : t2)
+              setPend([])
+              if (tool !== t2) setTools(false) // out of the way while placing it
+            }, tool === t2, nm, t2),
+          )}
+          <View style={{ height: 1, width: 24, backgroundColor: C.ln2, marginVertical: 3 }} />
+          {sq(
+            <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: dcol }} />,
+            () => setDcol(DCOL[(DCOL.indexOf(dcol) + 1) % DCOL.length]),
+            false,
+            'Colour for new drawings',
+          )}
+          {sq(<TIcon k="undo" c={C.txt2} />, () => saveDraws(draws.slice(0, -1)), false, 'Undo the last drawing')}
+          {sq(<TIcon k="hide" c={hide ? C.ac2 : C.txt2} />, () => setHide(!hide), hide, hide ? 'Show drawings' : 'Hide drawings')}
+          {sq(<TIcon k="clr" c={C.txt2} />, () => saveDraws([]), false, 'Remove every drawing')}
+        </ScrollView>
+      )}
+      {/* the folded column's tab, in the chart's bottom-left corner */}
+      <Pressable
+        onPress={() => setTools(!tools)}
+        accessibilityLabel={tools ? 'Hide the drawing tools' : 'Show the drawing tools'}
+        hitSlop={8}
+        style={{
+          position: 'absolute',
+          left: DW,
+          top: height - 26,
+          width: 24,
+          height: 24,
+          alignItems: 'center',
+          justifyContent: 'center',
+          borderWidth: 1,
+          borderLeftWidth: 0,
+          borderColor: C.ln2,
+          borderTopRightRadius: 6,
+          borderBottomRightRadius: 6,
+          backgroundColor: tools ? C.pn2 : C.pn3,
+        }}
+      >
+        <Svg width={14} height={14} viewBox="0 0 24 24">
+          <Path d={tools ? 'M15 6l-6 6 6 6' : 'M9 6l6 6-6 6'} stroke={C.txt2} strokeWidth={2.2} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+        </Svg>
+      </Pressable>
+      {/* placing a drawing: what to tap next (a path ends with Done) */}
+      {tl && (
+        <View style={{ position: 'absolute', left: DW + 6, top: cross ? 24 : 6, flexDirection: 'row', gap: 6, alignItems: 'center' }}>
+          <View style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, backgroundColor: C.glass, borderWidth: 1, borderColor: C.ln2 }}>
+            <T size={11.5} c={C.ac2}>
+              {tl[1].split(':')[0] + ': ' + (tl[2] === 1 ? 'tap the chart' : tl[2] === 0 ? 'tap each point' : 'point ' + (pend.length + 1) + ' of ' + tl[2])}
             </T>
+          </View>
+          {tl[2] === 0 && pend.length > 1 && (
+            <Pressable
+              onPress={() => {
+                saveDraws([...draws, { k: 'path', p: pend, c: dcol }])
+                setPend([])
+                setTool(null)
+              }}
+              style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 6, backgroundColor: C.ac }}
+            >
+              <T w="s" size={11.5} c={C.onAc}>
+                Done
+              </T>
+            </Pressable>
+          )}
+          <Pressable
+            onPress={() => {
+              setTool(null)
+              setPend([])
+            }}
+            hitSlop={8}
+            accessibilityLabel="Cancel"
+          >
+            <T size={12} c={C.dim}>
+              Cancel
+            </T>
+          </Pressable>
+        </View>
+      )}
+      {/* the zoom buttons: shown for 3 s after a touch (pinch and drag zoom too), reset among them */}
+      {zb && !tl && (
+        <View style={{ position: 'absolute', left: DW, width: PW, top: H - 44, flexDirection: 'row', justifyContent: 'center', gap: 5 }}>
+          {zb2('M5 12h14', () => setView({ n: Math.min(n, Math.round(vis * 1.4)), off }), 'Zoom out')}
+          {zb2('M12 5v14M5 12h14', () => setView({ n: Math.max(12, Math.round(vis / 1.4)), off }), 'Zoom in')}
+          {zb2('M15 6l-6 6 6 6', () => setView({ n: vis, off: off + Math.max(1, Math.round(vis / 4)) }), 'Scroll back')}
+          {zb2('M9 6l6 6-6 6', () => setView({ n: vis, off: Math.max(0, off - Math.max(1, Math.round(vis / 4))) }), 'Scroll forward')}
+          {zb2('M4 12a8 8 0 1 0 2.4-5.7M4 4v5h5', () => setView({ n: null, off: 0 }), 'Reset the view')}
+        </View>
+      )}
+      {/* the price scale: long-press it for its menu, double-tap it to fit again */}
+      <Pressable
+        onLongPress={() => setSmenu(true)}
+        onPress={() => {
+          const g = G0.current
+          if (Date.now() - (g.axTap || 0) < 320) setSc({ ...sc, log: false, pct: false })
+          g.axTap = Date.now()
+        }}
+        delayLongPress={350}
+        accessibilityLabel="Price scale: hold for its menu"
+        style={{ position: 'absolute', left: DW + PW, top: 0, width: AX, height: H }}
+      />
+      {smenu && (
+        <View style={{ position: 'absolute', right: 6, top: 30, width: 236, borderRadius: 10, backgroundColor: C.pn, borderWidth: 1, borderColor: C.ln2, paddingVertical: 4 }}>
+          {(
+            [
+              ['auto', 'Auto (fits data to screen)', !sc.log && !sc.pct],
+              ['sep1', '', false],
+              ['normal', 'Regular', !sc.log && !sc.pct],
+              ['pct', 'Percent', sc.pct],
+              ['log', 'Logarithmic', sc.log],
+              ['sep2', '', false],
+              ['inv', 'Invert scale', sc.inv],
+              ['cd', 'Countdown to bar close', cdOn],
+            ] as [string, string, boolean][]
+          ).map(([kk, l, on]) =>
+            kk.startsWith('sep') ? (
+              <View key={kk} style={{ height: 1, backgroundColor: C.ln, marginVertical: 3 }} />
+            ) : (
+              <Pressable
+                key={kk}
+                onPress={() => {
+                  if (kk === 'auto' || kk === 'normal') setSc({ ...sc, log: false, pct: false })
+                  else if (kk === 'pct') setSc({ ...sc, pct: !sc.pct, log: false })
+                  else if (kk === 'log') setSc({ ...sc, log: !sc.log, pct: false })
+                  else if (kk === 'inv') setSc({ ...sc, inv: !sc.inv })
+                  else if (kk === 'cd') setCdOn(!cdOn)
+                  setSmenu(false)
+                }}
+                style={({ pressed }) => ({ paddingHorizontal: 12, paddingVertical: 9, backgroundColor: pressed ? C.pn3 : 'transparent' })}
+              >
+                <T size={13.5} c={on ? C.ink : C.txt2}>
+                  {ck(on) + l}
+                </T>
+              </Pressable>
+            ),
           )}
         </View>
       )}
-      <View style={{ position: 'absolute', right: AX + 6, top: H - 34, flexDirection: 'row', gap: 4, opacity: 0.92 }}>
-        {btn('Auto', () => setSc({ log: false, pct: false, inv: false }), !sc.log && !sc.pct && !sc.inv, 'Auto scale')}
-        {btn('Log', () => setSc({ ...sc, log: !sc.log }), sc.log, 'Logarithmic scale')}
-        {btn('%', () => setSc({ ...sc, pct: !sc.pct }), sc.pct, 'Percent scale')}
-        {btn('Inv', () => setSc({ ...sc, inv: !sc.inv }), sc.inv, 'Invert the scale')}
-      </View>
+      {/* Text: what the label says, asked once its place is tapped */}
+      <Modal visible={!!txt} transparent animationType="fade" onRequestClose={() => setTxt(null)}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,.5)', justifyContent: 'center', padding: 24 }}>
+          <View style={{ backgroundColor: C.pn, borderRadius: 14, borderWidth: 1, borderColor: C.ln2, padding: 16, gap: 12 }}>
+            <T w="b" size={15}>
+              Text for the label
+            </T>
+            <TextInput
+              value={txtV}
+              onChangeText={setTxtV}
+              maxLength={80}
+              autoFocus
+              placeholderTextColor={C.dim}
+              placeholder="Your note"
+              style={{ color: C.ink, borderWidth: 1, borderColor: C.ln2, borderRadius: 10, padding: 10, fontFamily: F.r, fontSize: 15, backgroundColor: C.inp }}
+            />
+            <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 16 }}>
+              <Pressable onPress={() => setTxt(null)} hitSlop={8}>
+                <T size={14} c={C.dim}>
+                  Cancel
+                </T>
+              </Pressable>
+              <Pressable
+                onPress={() => {
+                  if (txt && txtV.trim()) saveDraws([...draws, { k: 'text', p: [txt], c: dcol, t: txtV.trim() }])
+                  setTxt(null)
+                  setTxtV('')
+                  setTool(null)
+                }}
+                hitSlop={8}
+              >
+                <T w="s" size={14} c={C.ac2}>
+                  Place it
+                </T>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+      {smenu && <Pressable onPress={() => setSmenu(false)} style={{ position: 'absolute', left: 0, top: 0, width: DW + PW - 240, height: H }} />}
     </>
   )
 
   return (
     <View ref={shot} collapsable={false} onLayout={onL} style={{ height: total, backgroundColor: C.pn }}>
       {w > 0 && (
-        <Svg width={w} height={total}>
+        <Svg width={w - DW} height={total} style={{ marginLeft: DW }}>
           <Defs>
             <LinearGradient id="ar" x1="0" y1="0" x2="0" y2="1">
               <Stop offset="0" stopColor={ac} stopOpacity={C.dark ? 0.42 : 0.28} />
@@ -962,7 +1223,8 @@ export const PriceChart = memo(function PriceChart({
               })}
           <Line x1={0} x2={PW} y1={y(last)} y2={y(last)} stroke={ac} strokeWidth={1.2} strokeDasharray="6 5" />
           {!hide && draws.map(drawOne)}
-          {pend && tool && <Circle cx={xt(pend[0])} cy={y(pend[1] * k)} r={4} fill={C.ac} />}
+          {tool && pend.map(([t, v], i) => <Circle key={'pp' + i} cx={xt(t)} cy={y(v * k)} r={4} fill={dcol} />)}
+          {tool === 'path' && pend.length > 1 && <Path d={pend.map(([t, v], i) => (i ? 'L' : 'M') + xt(t) + ' ' + y(v * k)).join(' ')} stroke={dcol} strokeWidth={1.5} fill="none" />}
           </G>
           <Rect x={PW} y={0} width={AX} height={H} fill={C.pn2} opacity={0.5} />
           {ticks.map((t, i) => (
@@ -974,6 +1236,21 @@ export const PriceChart = memo(function PriceChart({
           <SvgText x={PW + 7} y={y(last) + 4} fill={C.onAc} fontSize={11} fontFamily={F.monoM}>
             {lab(last).replace('$', '')}
           </SvgText>
+          {cdOn && now > 0 && step0 > 0 && step0 <= 604800 && (() => {
+            let left = ts(data[n - 1]) + step0 - now / 1000
+            if (left <= 0 || left > step0) left = step0 - ((now / 1000) % step0)
+            const sx = Math.floor(left),
+              dd2 = Math.floor(sx / 86400),
+              hh = Math.floor((sx % 86400) / 3600),
+              mm = Math.floor((sx % 3600) / 60),
+              ss = sx % 60,
+              p2 = (q: number) => String(q).padStart(2, '0')
+            return (
+              <SvgText x={PW + 7} y={y(last) + 20} fill={C.dim} fontSize={10} fontFamily={F.mono}>
+                {dd2 ? dd2 + 'd ' + p2(hh) + 'h' : hh ? hh + ':' + p2(mm) + ':' + p2(ss) : p2(mm) + ':' + p2(ss)}
+              </SvgText>
+            )
+          })()}
           {[0.25, 0.75].map((f) => {
             const i = Math.min(b - 1, a + Math.floor(vis * f))
             return (
@@ -988,7 +1265,7 @@ export const PriceChart = memo(function PriceChart({
       )}
       {w > 0 && !snap && (
         <>
-          <View {...pr.panHandlers} style={{ position: 'absolute', left: 0, top: 0, width: PW, height: H }} />
+          <View {...pr.panHandlers} style={{ position: 'absolute', left: DW, top: 0, width: PW, height: H }} />
           {overlay}
         </>
       )}

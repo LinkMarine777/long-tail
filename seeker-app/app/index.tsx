@@ -1,6 +1,7 @@
 // The Degen terminal, laid out as terminal7.xyz/degen on a phone: the header and the coins sliding by, the coin (name, price,
 // 5m / 1h / 6h / 24h, its numbers), the chart with the levels where leverage would be liquidated, then POSITIONS · TRADES ·
 // OVERVIEW · CLOBr · CHAT, and the floating BUY bar with the four Long Tail tools. Everything trades the 100 SOL paper wallet.
+import Svg, { Path } from 'react-native-svg'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { useQuery } from '@tanstack/react-query'
 import * as Clipboard from 'expo-clipboard'
@@ -93,6 +94,7 @@ export default function Terminal() {
   const [view, setView] = useState<'term' | LTK>('term')
   const [fade] = useState(() => new Animated.Value(1))
   const toolSv = useRef<any>(null)
+  const snapRef = useRef<null | (() => void)>(null)
   const go = (v: 'term' | LTK) => {
     setView(v)
     toolSv.current?.scrollTo?.({ y: 0, animated: false })
@@ -193,8 +195,7 @@ export default function Terminal() {
       style={{
         height: 30,
         minWidth: 30,
-        paddingHorizontal: 6,
-        flexShrink: 1,
+        paddingHorizontal: 5,
         borderRadius: 8,
         borderWidth: 1,
         borderColor: act ? C.ac : C.ln2,
@@ -353,19 +354,19 @@ export default function Terminal() {
         {/* the chart */}
         <View style={{ borderTopWidth: 1, borderTopColor: C.ln, backgroundColor: C.pn }}>
           {/* one row, every button visible, like the site's chart on a phone */}
-          <View style={{ flexDirection: 'row', gap: 4, paddingHorizontal: 8, paddingVertical: 9, alignItems: 'center' }}>
+          <View style={{ flexDirection: 'row', gap: 3, paddingHorizontal: 6, paddingVertical: 9, alignItems: 'center' }}>
             {tb(
               <>
-                <T w="m" size={12}>
+                <T w="m" size={11.5}>
                   {tf === 'auto' ? 'Auto ' + ctf : ctf}
                 </T>
-                <Ic n="chev" size={12} c={C.txt2} />
+                <Ic n="chev" size={11.5} c={C.txt2} />
               </>,
               () => setCm(cm === 'tf' ? null : 'tf'),
               cm === 'tf' || tf === 'auto',
             )}
             {tb(
-              <T w="b" size={12} c={tf === 'ALL' ? C.ac2 : C.txt2}>
+              <T w="b" size={11.5} c={tf === 'ALL' ? C.ac2 : C.txt2}>
                 ALL
               </T>,
               () => setTf(tf === 'ALL' ? 'auto' : 'ALL'),
@@ -376,23 +377,23 @@ export default function Terminal() {
             )}
             {tb(
               <>
-                <T w="b" size={12} c={ind.length ? C.ac2 : C.txt2} style={{ fontStyle: 'italic' }}>
+                <T w="b" size={11.5} c={ind.length ? C.ac2 : C.txt2} style={{ fontStyle: 'italic' }}>
                   fx{ind.length + t7.length ? ' ' + (ind.length + t7.length) : ''}
                 </T>
-                <Ic n="chev" size={11} c={C.txt2} />
+                <Ic n="chev" size={10} c={C.txt2} />
               </>,
               () => setCm(cm === 'fx' ? null : 'fx'),
               cm === 'fx' || ind.length > 0,
             )}
             {tb(
-              <T w="s" size={12}>
-                <T w="s" size={12} c={pm === 'price' ? C.ink : C.dim}>
+              <T w="s" size={11.5}>
+                <T w="s" size={11.5} c={pm === 'price' ? C.ink : C.dim}>
                   Price
                 </T>
-                <T size={12} c={C.dim}>
+                <T size={11.5} c={C.dim}>
                   {' / '}
                 </T>
-                <T w="s" size={12} c={pm === 'mcap' ? C.ink : C.dim}>
+                <T w="s" size={11.5} c={pm === 'mcap' ? C.ink : C.dim}>
                   MC
                 </T>
               </T>,
@@ -405,6 +406,13 @@ export default function Terminal() {
             )}
             <View style={{ flex: 1 }} />
             {tb(<Ic n="full" size={15} c={C.txt2} />, () => setFull(true))}
+            {tb(
+              <Svg width={15} height={15} viewBox="0 0 24 24">
+                <Path d="M3 8h4l2-3h6l2 3h4v11H3zM12 16.5a3.5 3.5 0 100-7 3.5 3.5 0 000 7z" stroke={C.txt2} strokeWidth={1.8} fill="none" strokeLinejoin="round" />
+              </Svg>,
+              // eslint-disable-next-line react-hooks/refs -- read on the tap
+              () => snapRef.current?.(),
+            )}
           </View>
           {cm === 'tf' && (
             <Row gap={7} style={{ paddingHorizontal: 12, paddingBottom: 10, flexWrap: 'wrap' }}>
@@ -504,6 +512,7 @@ export default function Terminal() {
               marks={mk.data}
               t7={t7}
               id={m}
+              snapRef={snapRef}
             />
           </View>
           <Row
@@ -676,6 +685,7 @@ export default function Terminal() {
               marks={mk.data}
               t7={t7}
               id={m}
+              snapRef={snapRef}
             />
           </View>
         </View>
