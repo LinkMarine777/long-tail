@@ -240,7 +240,7 @@ export function BrainNet({ w }: { w: number }) {
       let e = q.current.shift() as (BrainEv & { r?: 1 }) | undefined
       if (!e) {
         quiet++
-        if (quiet < 3 || !ev.length) return
+        if (quiet < 2 || !ev.length) return
         quiet = 0
         e = { ...ev[Math.max(0, ev.length - 1 - Math.floor(Math.random() * Math.min(30, ev.length)))], r: 1 }
       } else quiet = 0
@@ -275,7 +275,7 @@ export function BrainNet({ w }: { w: number }) {
           sp = seatP(si)
         const pts = [...qs(core, fp, 0.18, 12), ...qs(fp, sp, -0.16, 14).slice(1)]
         const id = ++sid.current
-        setShots((l) => [...l.slice(-3), { id, pts, c, dim: !!ex.r }])
+        setShots((l) => [...l.slice(-11), { id, pts, c, dim: !!ex.r }])
         setGlow(c)
         setTimeout(() => setPings((l) => [...l.slice(-6), { id: id * 2, p: fp, c, r: 12 }]), 480)
         setTimeout(() => {
@@ -301,7 +301,12 @@ export function BrainNet({ w }: { w: number }) {
         }, 1050)
       }, 0)
     }
-    const t = setInterval(fire, Math.max(700, Math.min(2400, 18000 / Math.max(1, q.current.length || 8))))
+    // a busy brain sends a pack of geckos at once: up to 3 a beat while signals wait, one a beat when few are waiting
+    const beat = () => {
+      const n = Math.min(3, Math.max(1, Math.ceil(q.current.length / 6)))
+      for (let k = 0; k < n; k++) setTimeout(fire, k * 160)
+    }
+    const t = setInterval(beat, 500)
     return () => clearInterval(t)
     // the seats' positions only change with the size
     // eslint-disable-next-line react-hooks/exhaustive-deps
