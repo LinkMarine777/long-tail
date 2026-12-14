@@ -6,7 +6,7 @@
 // consolidation box, the auto pitchfan and the drop from the 48 h high.
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import * as Sharing from 'expo-sharing'
-import { memo, useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { LayoutChangeEvent, Modal, PanResponder, Pressable, ScrollView, TextInput, View } from 'react-native'
 import { captureRef } from 'react-native-view-shot'
 import Svg, { Circle, ClipPath, Defs, G, Line, LinearGradient, Path, Rect, Stop, Text as SvgText } from 'react-native-svg'
@@ -351,8 +351,15 @@ export const PriceChart = memo(function PriceChart({
   const [snap, setSnap] = useState(false)
   const shot = useRef<any>(null)
   const G0 = useRef<any>({ mode: 'idle', lastTap: 0 })
-  const step0 = data.length > 1 ? ts(data[1]) - ts(data[0]) : 0
-  const vkey = id + ':' + step0
+  // the candle size (the typical gap: a live feed's first gaps shift as old candles drop off, and the view must not reset then)
+  const step0 = useMemo(() => {
+    const d: number[] = []
+    for (let i = Math.max(1, data.length - 40); i < data.length; i++) d.push(ts(data[i]) - ts(data[i - 1]))
+    d.sort((x, y) => x - y)
+    return d.length ? d[d.length >> 1] : 0
+  }, [data])
+  // keyed by the nearest standard candle size, so a thin coin's missing candles never change it
+  const vkey = id + ':' + [1, 60, 300, 900, 3600, 14400, 86400, 604800].reduce((b, x) => (Math.abs(Math.log(x / (step0 || 1))) < Math.abs(Math.log(b / (step0 || 1))) ? x : b), 1)
   const view = view0.key === vkey ? view0 : { n: null, off: 0 }
   const setView = (v: { n: number | null; off: number }) => setView0({ ...v, key: vkey })
   useEffect(() => {

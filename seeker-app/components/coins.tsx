@@ -138,9 +138,14 @@ export function CoinSheet({
   }
   const found = useQuery({ queryKey: ['find', q], queryFn: () => findCoins(q), enabled: q.length >= 2 })
   const list = useList(k, lp)
+  // the launches with each one's token data from Jupiter (logo, price, market cap, holders, 24 h); a pool under $1K left out
   const nl = useQuery({
     queryKey: ['launches', NLP[lp] ?? ''],
-    queryFn: () => launches(NLP[lp] ?? ''),
+    queryFn: async () => {
+      const L = (await launches(NLP[lp] ?? '')).filter((x) => (x.liq || 0) >= 1000)
+      const J = await assetsOf(L.map((x) => x.m)).catch(() => [] as Asset[])
+      return L.map((x) => ({ ...x, j: J.find((a) => a.id === x.m) }))
+    },
     enabled: open && k === 'new',
     refetchInterval: 60000,
   })
@@ -214,40 +219,67 @@ export function CoinSheet({
           keyExtractor={(x) => x.m}
           ListHeaderComponent={
             <Dim size={12} style={{ paddingHorizontal: 16, paddingBottom: 6 }}>
-              Launch Scout: every new launch as it happens, with the share of launches like it still alive a week later.
+              Launch Scout: every new launch as it happens. The chip = how many launches like it were still alive a week later (CoinGecko’s data).
             </Dim>
           }
-          renderItem={({ item: x }) => (
-            <Pressable
-              onPress={() => go(x.m)}
-              style={({ pressed }) => ({
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: 11,
-                paddingHorizontal: 16,
-                paddingVertical: 10,
-                backgroundColor: pressed ? C.pn2 : 'transparent',
-              })}
-            >
-              <Logo size={36} fallback={x.s} />
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <T w="b" size={15} numberOfLines={1}>
-                  ${x.s}
-                </T>
-                <Dim size={12.5} numberOfLines={1}>
-                  {x.lpName} · {ago(x.at)} ago · pool {usd(x.liq)}
-                </Dim>
-              </View>
-              {x.alive7 && (
-                <View style={{ alignItems: 'flex-end' }}>
-                  <T w="b" size={14.5} c={x.alive7.p >= 10 ? C.gn : x.alive7.p >= 3 ? C.am : C.rd}>
-                    {x.alive7.p.toFixed(1)}%
-                  </T>
-                  <Dim size={11.5}>alive at 7 days</Dim>
-                </View>
-              )}
-            </Pressable>
-          )}
+          renderItem={({ item: x, index }) => {
+            const ch = x.j?.stats24h?.priceChange
+            const p7 = x.alive7?.p
+            return (
+              <Rise i={index}>
+                <Pressable
+                  onPress={() => go(x.m)}
+                  style={({ pressed }) => ({
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 11,
+                    paddingHorizontal: 16,
+                    paddingVertical: 10,
+                    backgroundColor: pressed ? C.pn2 : 'transparent',
+                  })}
+                >
+                  <Logo uri={x.j?.icon} size={36} fallback={x.s} />
+                  <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                    <Row gap={6}>
+                      <T w="b" size={15} numberOfLines={1} style={{ flexShrink: 1 }}>
+                        ${x.s}
+                      </T>
+                      {p7 != null && (
+                        <View
+                          style={{
+                            borderRadius: 6,
+                            paddingHorizontal: 5,
+                            paddingVertical: 1,
+                            backgroundColor: (p7 >= 10 ? C.gn : p7 >= 3 ? C.am : C.rd) + '22',
+                          }}
+                        >
+                          <T w="b" size={10.5} c={p7 >= 10 ? C.gn : p7 >= 3 ? C.am : C.rd}>
+                            {p7 < 1 ? '<1' : p7.toFixed(0)}% last a week
+                          </T>
+                        </View>
+                      )}
+                    </Row>
+                    <Dim size={12} numberOfLines={1}>
+                      {x.lpName} · {ago(x.at)} ago{x.j?.holderCount ? ' · ' + x.j.holderCount.toLocaleString() + ' holders' : ''}
+                    </Dim>
+                  </View>
+                  <View style={{ alignItems: 'flex-end' }}>
+                    <T w="s" size={14.5}>
+                      {x.j?.usdPrice ? px(x.j.usdPrice) : usd(x.liq)}
+                    </T>
+                    <Row gap={6}>
+                      <Dim size={12}>{x.j?.mcap ? 'MC ' + usd(x.j.mcap) : 'pool ' + usd(x.liq)}</Dim>
+                      {ch != null && (
+                        <T w="s" size={12} c={upDn(ch)}>
+                          {pct(ch)}
+                        </T>
+                      )}
+                    </Row>
+                  </View>
+                </Pressable>
+              </Rise>
+            )
+          }}
           ListEmptyComponent={nl.isLoading ? <Activity /> : <Dim style={{ padding: 16 }}>No new launches yet.</Dim>}
           ListFooterComponent={<CgCredit />}
         />

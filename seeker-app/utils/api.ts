@@ -342,6 +342,11 @@ export type Answer = {
   findings?: Finding[]
   error?: string
   asks?: { used: number; max: number }
+  h?: number
+  age?: number
+  liq?: number
+  shape?: any
+  v?: any
 }
 export const ask = (q: string) => req<Answer>('/brain/ask?q=' + encodeURIComponent(q))
 export type BrainEv = { f: string; m: string; s: string; a: 's' | 'b' | 'x' | 'z'; i: string }

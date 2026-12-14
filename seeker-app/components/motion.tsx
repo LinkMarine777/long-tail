@@ -6,7 +6,10 @@ import { AccessibilityInfo, Animated, Easing, View, ViewStyle } from 'react-nati
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg'
 import { C } from '@/constants/theme'
 
-export const LIGHT = ['#4a7aff', '#6a72ff', '#9a6bff', '#ff8fa3', '#ffb84a']
+const ARect = Animated.createAnimatedComponent(Rect)
+
+// the Long Tail edition's light: CoinGecko's greens running into the gecko's yellow tail (terminal7.xyz's own is blue -> amber)
+export const LIGHT = ['#1f7a3a', '#3fae2a', '#8dc63f', '#c5f15c', '#f9d84a']
 let still = false
 AccessibilityInfo.isReduceMotionEnabled()
   .then((v) => (still = v))
@@ -58,37 +61,53 @@ export function Rise({ i = 0, children, style }: { i?: number; children: ReactNo
   )
 }
 
-// a soft glow round a panel while it works, with the light along its top
+// one light running round a panel's outline while it works (terminal7.xyz's halo.js: a bright head with a fading tail)
+const PIECES = 14
 export function Halo({ on, children, r = 16 }: { on: boolean; children: ReactNode; r?: number }) {
-  const [p] = useState(() => new Animated.Value(0))
+  const [sz, setSz] = useState<[number, number]>([0, 0])
+  const [o] = useState(() => new Animated.Value(0))
+  const [w, h] = sz
+  const per = w && h ? 2 * (w + h - 4 * r) + 2 * Math.PI * r : 0
   useEffect(() => {
-    if (!on || still) return
-    const a = Animated.loop(
-      Animated.sequence([
-        Animated.timing(p, { toValue: 1, duration: 700, useNativeDriver: true }),
-        Animated.timing(p, { toValue: 0, duration: 700, useNativeDriver: true }),
-      ]),
-    )
+    if (!on || still || !per) return
+    o.setValue(0)
+    const a = Animated.loop(Animated.timing(o, { toValue: -per, duration: 2200, easing: Easing.linear, useNativeDriver: false }))
     a.start()
     return () => a.stop()
-  }, [on, p])
+  }, [on, o, per])
+  const head = per * 0.06,
+    tail = per * 0.3
   return (
-    <View>
-      {on && (
-        <Animated.View
-          pointerEvents="none"
-          style={{
-            position: 'absolute',
-            inset: -3,
-            borderRadius: r + 3,
-            borderWidth: 2,
-            borderColor: '#9a6bff',
-            opacity: p.interpolate({ inputRange: [0, 1], outputRange: [0.25, 0.8] }),
-          }}
-        />
-      )}
+    <View onLayout={(e) => setSz([e.nativeEvent.layout.width, e.nativeEvent.layout.height])}>
       {children}
-      {on && <Light h={2} style={{ position: 'absolute', left: 10, right: 10, top: 0 }} />}
+      {on && per > 0 && (
+        <Svg pointerEvents="none" width={w + 4} height={h + 4} style={{ position: 'absolute', left: -2, top: -2 }}>
+          <Rect x={1} y={1} width={w + 2} height={h + 2} rx={r + 1} fill="none" stroke={C.ln2} strokeWidth={1} />
+          {Array.from({ length: PIECES }, (_, i) => {
+            // piece 0 is the far end of the tail, the last the head
+            const f = (i + 1) / PIECES,
+              len = i === PIECES - 1 ? head : tail / PIECES + 2
+            const start = tail * (1 - f)
+            return (
+              <ARect
+                key={i}
+                x={1}
+                y={1}
+                width={w + 2}
+                height={h + 2}
+                rx={r + 1}
+                fill="none"
+                stroke={LIGHT[Math.min(LIGHT.length - 1, Math.floor(f * LIGHT.length))]}
+                strokeOpacity={0.15 + 0.85 * f * f}
+                strokeWidth={i === PIECES - 1 ? 2.5 : 2}
+                strokeLinecap="round"
+                strokeDasharray={[len, per - len]}
+                strokeDashoffset={Animated.add(o, -start) as any}
+              />
+            )
+          })}
+        </Svg>
+      )}
     </View>
   )
 }

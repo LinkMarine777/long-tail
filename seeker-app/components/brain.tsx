@@ -6,90 +6,10 @@ import { TextInput, View } from 'react-native'
 import { C, F } from '@/constants/theme'
 import { Halo, Rise } from '@/components/motion'
 import { BrainMark } from '@/components/icons'
-import { Btn, Dim, Err, Logo, Panel, Row, T } from '@/components/ui'
+import { Btn, Dim, Err, Panel, Row, T } from '@/components/ui'
+import { BrainAnswer } from '@/components/brainviz'
 import { useSession } from '@/features/session'
-import { Answer, ask } from '@/utils/api'
-import { usd } from '@/utils/fmt'
-
-const MK = () =>
-  ({ bad: ['RED FLAG', C.rd], warn: ['CAREFUL', C.am], ok: ['GOOD', C.gn], info: ['NOTE', C.ac2] }) as Record<
-    string,
-    [string, string]
-  >
-const VC = (v?: string) =>
-  !v
-    ? C.ink
-    : /PUMP|FAKE|FLAG|RISK|DEPEG|DUMP|MOVING/.test(v)
-      ? C.rd
-      : /CAREFUL|THIN|TOO SMALL|NO POOL|SELLERS|STAKED/.test(v)
-        ? C.am
-        : C.gn
-
-export function BrainAnswer({ a }: { a: Answer }) {
-  if (a.error) return <T c={C.am}>{a.error}</T>
-  const order = { bad: 0, warn: 1, ok: 2, info: 3 } as const
-  const F2 = [...(a.findings || [])].sort((x, y) => order[x.k] - order[y.k])
-  const mk = MK()
-  const n = (k: string) => F2.filter((f) => f.k === k).length
-  return (
-    <View style={{ gap: 10 }}>
-      <Row>
-        <Logo uri={a.i} size={38} fallback={a.s} />
-        <View style={{ flex: 1 }}>
-          <T w="b" size={15}>
-            ${a.s}{' '}
-            <T size={13} c={C.dim}>
-              {a.n}
-              {a.mc ? ' · MC ' + usd(a.mc) : ''}
-            </T>
-          </T>
-          <T w="b" size={17} c={VC(a.verdict)} style={{ letterSpacing: 0.3 }}>
-            {a.verdict}
-          </T>
-        </View>
-      </Row>
-      {!!a.say && (
-        <T size={15} style={{ lineHeight: 22 }}>
-          {a.say}
-        </T>
-      )}
-      <Row gap={8}>
-        {(['bad', 'warn', 'ok'] as const).map((k) => (
-          <View
-            key={k}
-            style={{
-              flex: 1,
-              borderRadius: 10,
-              backgroundColor: C.pn2,
-              borderWidth: 1,
-              borderColor: C.ln,
-              padding: 8,
-              alignItems: 'center',
-            }}
-          >
-            <T w="b" size={18} c={mk[k][1]}>
-              {n(k)}
-            </T>
-            <T w="s" size={10.5} c={C.dim}>
-              {mk[k][0] === 'RED FLAG' ? 'RED FLAGS' : mk[k][0]}
-            </T>
-          </View>
-        ))}
-      </Row>
-      {F2.map((f, i) => (
-        <View key={i} style={{ borderLeftWidth: 3, borderLeftColor: mk[f.k]?.[1] || C.dim, paddingLeft: 10, gap: 2 }}>
-          <T w="b" size={10.5} c={mk[f.k]?.[1] || C.dim} style={{ letterSpacing: 0.5 }}>
-            {(mk[f.k]?.[0] || f.k) + ' · ' + f.w.toUpperCase()}
-          </T>
-          <T size={14} style={{ lineHeight: 20 }}>
-            {f.t}
-          </T>
-        </View>
-      ))}
-      {a.asks && <Dim size={11.5}>{a.asks.max - a.asks.used} asks left today</Dim>}
-    </View>
-  )
-}
+import { ask } from '@/utils/api'
 
 export function AskBrain({ q0 }: { q0?: string }) {
   const { session, signIn } = useSession()
@@ -113,12 +33,12 @@ export function AskBrain({ q0 }: { q0?: string }) {
               width: 34,
               height: 34,
               borderRadius: 17,
-              backgroundColor: C.ac,
+              backgroundColor: C.pn3,
               alignItems: 'center',
               justifyContent: 'center',
             }}
           >
-            <BrainMark size={19} c={C.onAc} mono />
+            <BrainMark size={22} />
           </View>
           <View style={{ flex: 1 }}>
             <T w="b" size={13} style={{ letterSpacing: 0.5 }}>
