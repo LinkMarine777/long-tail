@@ -1,10 +1,10 @@
-/* Long Tail pages: Terminal 7's clean look (Geist, navy panels, T7 blue). Everything scoped under .lt */
-.lt{--bg:#080c18;--pn:#0e1424;--pn2:#141c31;--ln:#1f2a44;--ink:#e8ecf6;--dim:#8592b3;--bl:#3a64ee;--bl2:#7f9bff;--gn:#22c55e;--rd:#ef4655;--am:#ffb020;--vi:#a78bfa;--tl:#2dd4bf;
+/* Long Tail pages: the Long Tail look (Geist, the hackathon app's gecko greens: dark #060d09 / accent #8dc63f, light #f5f9f1 / #4b8a1b). Everything scoped under .lt */
+.lt{--bg:#060d09;--pn:#0c1611;--pn2:#122019;--ln:#22382b;--ink:#eef6ec;--dim:#86a18c;--bl:#8dc63f;--bl2:#b4e06a;--on:#08130a;--gn:#3ee08a;--rd:#ff5a62;--am:#ffc23d;--vi:#c08bff;--tl:#6fd0c0;--pk:#ff8fa3;
   color:var(--ink);font:15px/1.5 Geist,system-ui,-apple-system,sans-serif;font-variant-numeric:tabular-nums}
-html.t7l .lt,html.lt-light .lt{--bg:#f4f6fb;--pn:#fff;--pn2:#eef1f8;--ln:#dde2ee;--ink:#0d1426;--dim:#5b6684;--bl:#2a5ada;--bl2:#2a5ada;--gn:#087a36;--rd:#d6203f;--am:#a86a00;--vi:#6b3fd4;--tl:#0f9488}
+html.t7l .lt,html.lt-light .lt{--bg:#f5f9f1;--pn:#fff;--pn2:#f0f6ea;--ln:#dfe9d7;--ink:#132110;--dim:#5d7458;--bl:#4b8a1b;--bl2:#3f7a15;--on:#fff;--gn:#0f7a3c;--rd:#d6203f;--am:#966200;--vi:#6b3fd4;--tl:#0f9488;--pk:#c2185b}
 .lt *{box-sizing:border-box;min-width:0}
 .lt a{color:var(--bl2)}
-.lt .pn{background:var(--pn);border:1px solid var(--ln);border-radius:12px;padding:16px 18px}
+.lt .pn{background:var(--pn);border:1px solid var(--ln);border-radius:16px;padding:16px 18px}
 .lt h1{font-size:clamp(24px,3.2vw,36px);line-height:1.1;letter-spacing:-.02em;margin:2px 0 6px;font-weight:700;color:var(--ink)}
 .lt .sub{color:var(--dim);margin:0 0 14px;max-width:78ch}
 .lt h2{font-size:15px;margin:0 0 10px;font-weight:600;color:var(--ink)}
@@ -34,7 +34,7 @@ html.t7l .lt,html.lt-light .lt{--bg:#f4f6fb;--pn:#fff;--pn2:#eef1f8;--ln:#dde2ee
 .lt .tag.g{color:var(--gn)}.lt .tag.r{color:var(--rd)}.lt .tag.a{color:var(--am)}
 .lt .wal{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
 .lt .wal input{flex:1 1 280px;font:15px Geist,system-ui,sans-serif;padding:10px 12px;border-radius:10px;border:1px solid var(--ln);background:var(--pn);color:var(--ink)}
-.lt .btn{font:600 14px Geist,system-ui,sans-serif;border:0;border-radius:10px;padding:10px 16px;background:var(--bl);color:#fff;cursor:pointer;white-space:nowrap}
+.lt .btn{font:600 14px Geist,system-ui,sans-serif;border:0;border-radius:10px;padding:10px 16px;background:var(--bl);color:var(--on);cursor:pointer;white-space:nowrap}
 .lt .btn.s{background:var(--pn2);color:var(--ink);border:1px solid var(--ln)}
 .lt .cg{font-size:12.5px;color:var(--dim);margin-top:14px}
 .lt .formula{background:var(--pn2);border-radius:10px;padding:10px 12px;font-size:14px;margin-top:10px}
@@ -42,8 +42,12 @@ html.t7l .lt,html.lt-light .lt{--bg:#f4f6fb;--pn:#fff;--pn2:#eef1f8;--ln:#dde2ee
 .lt .prog{height:6px;background:var(--pn2);border-radius:3px;overflow:hidden;margin:10px auto 0;max-width:420px}.lt .prog i{display:block;height:100%;background:var(--bl)}
 .lt .tb{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:10px}
 .lt .tb button{font:600 13px Geist,system-ui,sans-serif;border:1px solid var(--ln);background:var(--pn2);color:var(--dim);padding:6px 12px;border-radius:999px;cursor:pointer}
-.lt .tb button.on{background:var(--bl);border-color:var(--bl);color:#fff}
+.lt .tb button.on{background:var(--bl);border-color:var(--bl);color:var(--on)}
 .lt [hidden]{display:none!important}
+/* the gecko trots over a loading message, as in the app */
+.lt .msg:has(.prog)::before,.lt .msg.ld::before{content:"";display:block;width:48px;height:24px;margin:0 auto 10px;background:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2048%2024%22%3E%3Cg%20fill%3D%22%238dc63f%22%20stroke%3D%22%2308130a%22%20stroke-width%3D%221.4%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M4%2012c6-1%209-2%2013-2%22/%3E%3Cpath%20d%3D%22M8%2013c0%200%203%201%209%201%22%20fill%3D%22none%22/%3E%3Cellipse%20cx%3D%2222%22%20cy%3D%2212%22%20rx%3D%229%22%20ry%3D%225%22/%3E%3Cpath%20d%3D%22M15%207l-2-4M15%2017l-2%204M27%207l2-4M27%2017l2%204%22%20fill%3D%22none%22%20stroke-width%3D%222.4%22%20stroke-linecap%3D%22round%22/%3E%3Cellipse%20cx%3D%2236%22%20cy%3D%2212%22%20rx%3D%227%22%20ry%3D%225.5%22/%3E%3Cpath%20d%3D%22M2%2012c4-2%208-3%2013-2v4c-5%201-9%200-13-2z%22/%3E%3C/g%3E%3Ccircle%20cx%3D%2238.5%22%20cy%3D%229.3%22%20r%3D%221.6%22%20fill%3D%22%2308130a%22/%3E%3Ccircle%20cx%3D%2238.5%22%20cy%3D%2214.7%22%20r%3D%221.6%22%20fill%3D%22%2308130a%22/%3E%3C/svg%3E') center/contain no-repeat;animation:ltgk 2.6s ease-in-out infinite}
+@keyframes ltgk{0%{transform:translateX(-60px) rotate(-4deg)}25%{transform:translateX(-30px) rotate(4deg)}50%{transform:translateX(0) rotate(-4deg)}75%{transform:translateX(30px) rotate(4deg)}100%{transform:translateX(60px) rotate(-4deg)}}
+@media (prefers-reduced-motion:reduce){.lt .msg::before{animation:none}}
 @media(max-width:860px){.lt .g2{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.lt .fig{height:260px}.lt .row{grid-template-columns:minmax(0,8em) minmax(0,1fr) 4.2em}.lt table{font-size:13px}.lt th,.lt td{padding:6px 4px}.lt .hm{display:none}}
 .ltbeta{max-width:1468px;margin:-40px auto 0;padding:0 16px 90px;color:#7a87ab;font:13px/1.5 Geist,system-ui,sans-serif}@media (max-width:640px){.ltbeta{margin-top:-80px;padding:0 10px 110px}}

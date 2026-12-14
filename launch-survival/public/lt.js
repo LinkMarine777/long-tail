@@ -9,14 +9,14 @@
   const ago = t => { const s = Date.now() / 1000 - t; return s < 3600 ? Math.max(1, Math.round(s / 60)) + 'm' : s < 86400 ? Math.round(s / 3600) + 'h' : Math.round(s / 86400) + 'd'; };
   const tk = s => '$' + esc(String(s || '?').replace(/^\$/, '').slice(0, 14));
   const CG = '<div class="cg">Data provided by <a href="https://www.coingecko.com/?utm_source=terminal7&utm_medium=referral" target="_blank" rel="noopener">CoinGecko</a>';
-  const COL = { 'pump-fun': '--bl2', stonkfun: '--gn', 'letsbonk-fun': '--am', 'bags-fm': '--vi', 'raydium-launchlab': '--tl', 'boop-fun': '--rd', 'meteora-dbc': '--ink' };
+  const COL = { 'pump-fun': '--pk', stonkfun: '--gn', 'letsbonk-fun': '--am', 'bags-fm': '--vi', 'raydium-launchlab': '--tl', 'boop-fun': '--rd', 'meteora-dbc': '--ink' };
   const CKL = d => d < 1 ? '1 h' : d + ' d';
   const MINN = 20;   // a share needs 20+ launches to be shown
 
   // ---------------- Launch Survival ----------------
   window.LTSurvival = async function (el) {
     el.classList.add('lt', 't7v');   // t7v: the site look (clean.js) leaves these pages' colours alone
-    el.innerHTML = '<div class="pn msg">Reading the launches…</div>';
+    el.innerHTML = '<div class="pn msg ld">Reading the launches…</div>';
     let D, mode = 'live', bk = 7;
     try { D = await (await fetch(API + '/survival')).json(); } catch (e) { el.innerHTML = '<div class="pn msg">The survival data could not be read. Try again in a minute.</div>'; return; }
     if (D.error) { el.innerHTML = `<div class="pn msg">${esc(D.error)}</div>`; return; }

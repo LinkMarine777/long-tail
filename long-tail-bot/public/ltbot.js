@@ -22,7 +22,7 @@
   .lb .kv span{display:block;color:var(--dim);font-size:12px}.lb .kv b{font-size:18px;white-space:nowrap}
   .lb .note{margin-top:12px;color:var(--dim);font-size:13.5px;line-height:1.5}
   .lb .tabs{display:flex;gap:6px;margin-bottom:10px}.lb .tabs button{border:1px solid var(--ln);background:var(--pn2);color:var(--dim);border-radius:999px;padding:6px 14px;font:600 13px Geist,system-ui,sans-serif;cursor:pointer}
-  .lb .tabs button.on{background:var(--bl);border-color:var(--bl);color:#fff}
+  .lb .tabs button.on{background:var(--bl);border-color:var(--bl);color:var(--on,#fff)}
   .lb td img{width:20px;height:20px;border-radius:50%;vertical-align:middle;margin-right:6px;object-fit:cover;background:var(--pn2)}
   .lb td small{display:block;color:var(--dim);font-size:12px}
   @media(max-width:860px){.lb .steps{grid-template-columns:repeat(2,minmax(0,1fr))}.lb .vs{grid-template-columns:minmax(0,1fr)}}
