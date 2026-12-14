@@ -32,7 +32,10 @@ const qs = (a: P, b: P, bend: number, n: number) => {
   const c = qc(a, b, bend)
   return Array.from({ length: n }, (_, i) => {
     const t = i / (n - 1)
-    return { x: (1 - t) ** 2 * a.x + 2 * (1 - t) * t * c.x + t * t * b.x, y: (1 - t) ** 2 * a.y + 2 * (1 - t) * t * c.y + t * t * b.y }
+    return {
+      x: (1 - t) ** 2 * a.x + 2 * (1 - t) * t * c.x + t * t * b.x,
+      y: (1 - t) ** 2 * a.y + 2 * (1 - t) * t * c.y + t * t * b.y,
+    }
   })
 }
 let still = false
@@ -43,9 +46,16 @@ AccessibilityInfo.isReduceMotionEnabled()
 type Shot = { id: number; pts: P[]; c: string; dim: boolean }
 function Comet({ s, done }: { s: Shot; done: (id: number) => void }) {
   const [v] = useState(() => new Animated.Value(0))
+  // the walk runs once per shot; a redraw of the brain never restarts it (a restart would end it early)
+  const doneR = useRef(done)
   useEffect(() => {
-    Animated.timing(v, { toValue: 1, duration: 1100, easing: Easing.inOut(Easing.quad), useNativeDriver: true }).start(() => done(s.id))
-  }, [v, s.id, done])
+    doneR.current = done
+  }, [done])
+  useEffect(() => {
+    const a = Animated.timing(v, { toValue: 1, duration: 1500, easing: Easing.inOut(Easing.quad), useNativeDriver: true })
+    a.start(({ finished }) => finished && doneR.current(s.id))
+    return () => a.stop()
+  }, [v, s.id])
   const inR = s.pts.map((_, i) => i / (s.pts.length - 1))
   // the heading at each point, kept continuous
   const ang = useMemo(() => {
@@ -66,9 +76,11 @@ function Comet({ s, done }: { s: Shot; done: (id: number) => void }) {
     v.interpolate({ inputRange: inR.map((t) => t + lag), outputRange: s.pts.map((p) => p[k]), extrapolate: 'clamp' })
   return (
     <>
-      {Array.from({ length: 7 }, (_, i) => {
-        const f = 1 - i / 7,
-          r = (i ? 2 + 3 * f : 5) * (s.dim ? 0.8 : 1)
+      {/* the trail behind the gecko, in the signal's colour */}
+      {Array.from({ length: 6 }, (_, j) => {
+        const i = j + 1,
+          f = 1 - i / 7,
+          r = (1.5 + 2.5 * f) * (s.dim ? 0.8 : 1)
         return (
           <Animated.View
             key={i}
@@ -80,28 +92,38 @@ function Comet({ s, done }: { s: Shot; done: (id: number) => void }) {
               width: r * 2,
               height: r * 2,
               borderRadius: r,
-              backgroundColor: i ? s.c : '#ffffff',
-              opacity: v.interpolate({ inputRange: [0, 0.03, 0.95, 1], outputRange: [0, (s.dim ? 0.5 : 1) * (0.2 + 0.8 * f), (s.dim ? 0.5 : 1) * (0.2 + 0.8 * f), 0] }),
-              transform: [{ translateX: at(i * 0.025, 'x') }, { translateY: at(i * 0.025, 'y') }],
+              backgroundColor: s.c,
+              opacity: v.interpolate({
+                inputRange: [0, 0.03, 0.95, 1],
+                outputRange: [0, (s.dim ? 0.5 : 1) * (0.2 + 0.8 * f), (s.dim ? 0.5 : 1) * (0.2 + 0.8 * f), 0],
+              }),
+              transform: [{ translateX: at(0.03 + i * 0.022, 'x') }, { translateY: at(0.03 + i * 0.022, 'y') }],
             }}
           />
         )
       })}
-      {!s.dim && (
-        // the gecko leads the comet, nose along the path
+      {
+        // the gecko walks the path, nose first
         <Animated.View
           pointerEvents="none"
           style={{
             position: 'absolute',
-            left: -10,
-            top: -5,
-            opacity: v.interpolate({ inputRange: [0, 0.03, 0.95, 1], outputRange: [0, 1, 1, 0] }),
-            transform: [{ translateX: at(-0.02, 'x') }, { translateY: at(-0.02, 'y') }, { rotate: v.interpolate({ inputRange: inR, outputRange: ang }) }],
+            left: -15,
+            top: -7.5,
+            opacity: v.interpolate({
+              inputRange: [0, 0.03, 0.95, 1],
+              outputRange: [0, s.dim ? 0.55 : 1, s.dim ? 0.55 : 1, 0],
+            }),
+            transform: [
+              { translateX: at(0, 'x') },
+              { translateY: at(0, 'y') },
+              { rotate: v.interpolate({ inputRange: inR, outputRange: ang }) },
+            ],
           }}
         >
-          <Trot w={20} ms={180} />
+          <Trot w={30} ms={170} />
         </Animated.View>
-      )}
+      }
     </>
   )
 }
@@ -156,6 +178,7 @@ export function BrainNet({ w }: { w: number }) {
   const core = { x: cx, y: cy }
   // the coins on their seats, the most recent kept; their logos from Jupiter
   const [seats, setSeats] = useState<(string | null)[]>(() => Array(NS).fill(null))
+  const seatsR = useRef<(string | null)[]>(Array(NS).fill(null))
   const [warm, setWarm] = useState<Record<string, number>>({})
   const [shots, setShots] = useState<Shot[]>([])
   const [pings, setPings] = useState<{ id: number; p: P; c: string; r: number }[]>([])
@@ -178,6 +201,8 @@ export function BrainNet({ w }: { w: number }) {
     queryKey: ['bnLogos', [...mints].sort().join(',')],
     queryFn: () => assetsOf(mints),
     enabled: mints.length > 0,
+    // keep the logos already shown while a new coin's are read (they blinked to letters)
+    placeholderData: (prev) => prev,
     staleTime: 600000,
   })
   const icon = (m: string) => logos.data?.find((a) => a.id === m)?.icon
@@ -193,7 +218,9 @@ export function BrainNet({ w }: { w: number }) {
       for (let i = ev.length - 1; i >= 0 && l.length < NS; i--) if (!l.includes(ev[i].m)) l.push(ev[i].m)
       const now = Date.now()
       l.forEach((m, i) => (used.current[m] = now - i))
-      setSeats(Array.from({ length: NS }, (_, i) => l[i] || null))
+      const s0 = Array.from({ length: NS }, (_, i) => l[i] || null)
+      seatsR.current = s0
+      setSeats(s0)
       const wm: Record<string, number> = {}
       ev.slice(-WARM_N).forEach((e) => {
         wm['core|' + e.f] = now
@@ -220,27 +247,26 @@ export function BrainNet({ w }: { w: number }) {
       const ex = e
       if (!FAM[ex.f]) return
       // its seat: the one it has, else an empty one, else the coin quiet longest
-      let si = -1
-      setSeats((s) => {
-        si = s.indexOf(ex.m)
-        if (si >= 0) return s
-        const n = s.slice()
-        si = n.indexOf(null)
+      const cur = seatsR.current
+      let si = cur.indexOf(ex.m)
+      if (si < 0) {
+        si = cur.indexOf(null)
         if (si < 0) {
-          let best = 0,
-            bt = Infinity
-          n.forEach((m, i) => {
+          let bt = Infinity
+          si = 0
+          cur.forEach((m, i) => {
             const t = used.current[m || ''] ?? 0
             if (t < bt) {
               bt = t
-              best = i
+              si = i
             }
           })
-          si = best
         }
+        const n = cur.slice()
         n[si] = ex.m
-        return n
-      })
+        seatsR.current = n
+        setSeats(n)
+      }
       used.current[ex.m] = Date.now()
       setTimeout(() => {
         if (si < 0) return
@@ -267,7 +293,11 @@ export function BrainNet({ w }: { w: number }) {
             coins.slice(WARM_N).forEach(([k]) => delete n[k])
             return n
           })
-          if (!ex.r) setCnt((c0) => ({ ...c0, [ex.a === 'b' ? 'b' : ex.a === 'x' ? 'x' : 's']: c0[ex.a === 'b' ? 'b' : ex.a === 'x' ? 'x' : 's'] + 1 }))
+          if (!ex.r)
+            setCnt((c0) => ({
+              ...c0,
+              [ex.a === 'b' ? 'b' : ex.a === 'x' ? 'x' : 's']: c0[ex.a === 'b' ? 'b' : ex.a === 'x' ? 'x' : 's'] + 1,
+            }))
         }, 1050)
       }, 0)
     }
@@ -283,12 +313,26 @@ export function BrainNet({ w }: { w: number }) {
       <View style={{ width: w, height: h }}>
         <Svg width={w} height={h}>
           {FK.map((k) => (
-            <Path key={k} d={qd(core, fam[k], 0.18)} stroke={famC(k)} strokeOpacity={0.12 + 0.6 * lit('core|' + k)} strokeWidth={1.4 + lit('core|' + k)} fill="none" />
+            <Path
+              key={k}
+              d={qd(core, fam[k], 0.18)}
+              stroke={famC(k)}
+              strokeOpacity={0.12 + 0.6 * lit('core|' + k)}
+              strokeWidth={1.4 + lit('core|' + k)}
+              fill="none"
+            />
           ))}
           {seats.map((m, i) =>
             m
               ? FK.filter((k) => warm[k + '|' + m]).map((k) => (
-                  <Path key={k + i} d={qd(fam[k], seatP(i), -0.16)} stroke={famC(k)} strokeOpacity={0.15 + 0.6 * lit(k + '|' + m)} strokeWidth={1.3} fill="none" />
+                  <Path
+                    key={k + i}
+                    d={qd(fam[k], seatP(i), -0.16)}
+                    stroke={famC(k)}
+                    strokeOpacity={0.15 + 0.6 * lit(k + '|' + m)}
+                    strokeWidth={1.3}
+                    fill="none"
+                  />
                 ))
               : null,
           )}
@@ -298,15 +342,21 @@ export function BrainNet({ w }: { w: number }) {
           })}
           {FK.map((k) => {
             const p = fam[k]
-            return (
-              <Circle key={'n' + k} cx={p.x} cy={p.y} r={7} fill={C.pn} stroke={famC(k)} strokeWidth={2} />
-            )
+            return <Circle key={'n' + k} cx={p.x} cy={p.y} r={7} fill={C.pn} stroke={famC(k)} strokeWidth={2} />
           })}
           {FK.map((k) => {
             const p = fam[k],
               up = p.y < cy - 2
             return (
-              <SText key={'l' + k} x={p.x} y={up ? p.y - 13 : p.y + 20} fill={famC(k)} fontSize={Math.max(9, w * 0.026)} fontFamily={F.b} textAnchor="middle">
+              <SText
+                key={'l' + k}
+                x={p.x}
+                y={up ? p.y - 13 : p.y + 20}
+                fill={famC(k)}
+                fontSize={Math.max(9, w * 0.026)}
+                fontFamily={F.b}
+                textAnchor="middle"
+              >
                 {FAM[k].toUpperCase()}
               </SText>
             )
@@ -315,7 +365,19 @@ export function BrainNet({ w }: { w: number }) {
         {/* the core breathing in the last event's colour */}
         <View
           pointerEvents="none"
-          style={{ position: 'absolute', left: cx - 34, top: cy - 34, width: 68, height: 68, borderRadius: 34, backgroundColor: glow + '22', borderWidth: 1.5, borderColor: glow + '88', alignItems: 'center', justifyContent: 'center' }}
+          style={{
+            position: 'absolute',
+            left: cx - 34,
+            top: cy - 34,
+            width: 68,
+            height: 68,
+            borderRadius: 34,
+            backgroundColor: glow + '22',
+            borderWidth: 1.5,
+            borderColor: glow + '88',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
         >
           <T7Mark h={20} gecko />
         </View>
@@ -330,7 +392,19 @@ export function BrainNet({ w }: { w: number }) {
               onPress={() => router.navigate({ pathname: '/', params: { m } })}
               style={{ position: 'absolute', left: p.x - L / 2, top: p.y - L / 2, width: L, alignItems: 'center' }}
             >
-              <View style={{ width: L, height: L, borderRadius: L / 2, borderWidth: 1.5, borderColor: g ? C.ac2 : C.ln2, backgroundColor: C.pn3, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}>
+              <View
+                style={{
+                  width: L,
+                  height: L,
+                  borderRadius: L / 2,
+                  borderWidth: 1.5,
+                  borderColor: g ? C.ac2 : C.ln2,
+                  backgroundColor: C.pn3,
+                  overflow: 'hidden',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
                 {icon(m) ? (
                   <Image source={{ uri: icon(m) }} style={{ width: L - 3, height: L - 3, borderRadius: L / 2 }} />
                 ) : (
@@ -339,7 +413,13 @@ export function BrainNet({ w }: { w: number }) {
                   </T>
                 )}
               </View>
-              <T w="b" size={9.5} c={g ? C.ink : C.dim} numberOfLines={1} style={{ width: 64, textAlign: 'center', marginTop: 2 }}>
+              <T
+                w="b"
+                size={9.5}
+                c={g ? C.ink : C.dim}
+                numberOfLines={1}
+                style={{ width: 64, textAlign: 'center', marginTop: 2 }}
+              >
                 ${sym[m] || ''}
               </T>
             </Pressable>
