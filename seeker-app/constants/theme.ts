@@ -1,6 +1,7 @@
 // Terminal 7's Degen Emulator colours (terminal7.xyz/degen "ONE LOOK" tokens), dark and light as the phone is set.
 // The Long Tail edition's colours (our CoinGecko x Superteam hackathon app): the Degen Emulator's layout and tokens in
-// gecko greens. A palette like dark / light, so the site can offer it as a skin later; the app uses only this one.
+// gecko greens: the app's look. Signing in claims it for the wallet (the site can offer it as a skin). T7_DARK / T7_LIGHT
+// below = Terminal 7's own blue, kept for the full T7 app.
 export const DARK = {
   bg: '#060d09',
   pn: '#0c1611',
@@ -53,9 +54,65 @@ export const LIGHT: typeof DARK = {
   vol: 'rgba(137,160,131,0.45)',
   volUp: 'rgba(75,138,27,0.4)',
 }
-export const C = { ...DARK, dark: true }
-export function applyScheme(s: 'light' | 'dark' | null | undefined) {
-  Object.assign(C, s === 'light' ? { ...LIGHT, dark: false } : { ...DARK, dark: true })
+// Terminal 7's own look (the site's blue): not used in this app; for the full T7 app
+export const T7_DARK: typeof DARK = {
+  bg: '#070a14',
+  pn: '#0e1424',
+  pn2: '#141c30',
+  pn3: '#1a2440',
+  ln: '#1a2444',
+  ln2: '#24345e',
+  ink: '#eef2ff',
+  txt2: '#c4cde6',
+  dim: '#7a87ab',
+  dim2: '#5d6a8f',
+  gn: '#3ee08a',
+  rd: '#ff5a62',
+  am: '#ffc23d',
+  ac: '#3a64ee',
+  ac2: '#8fb0ff',
+  onAc: '#ffffff',
+  line: '#4a7aff',
+  inp: '#0a0f1c',
+  lime: '#8fb0ff',
+  on: '#1c2848',
+  chipBg: '#101830',
+  glass: 'rgba(14,20,36,0.92)',
+  vol: 'rgba(93,106,143,0.55)',
+  volUp: 'rgba(74,122,255,0.5)',
+}
+export const T7_LIGHT: typeof DARK = {
+  bg: '#f6f8fc',
+  pn: '#ffffff',
+  pn2: '#eef2fa',
+  pn3: '#e3e9f8',
+  ln: '#dde4f2',
+  ln2: '#cdd7ec',
+  ink: '#101828',
+  txt2: '#2a3550',
+  dim: '#5b6478',
+  dim2: '#8b93a8',
+  gn: '#087a36',
+  rd: '#d6203f',
+  am: '#966200',
+  ac: '#2a5ada',
+  ac2: '#2a5ada',
+  onAc: '#ffffff',
+  line: '#2a5ada',
+  inp: '#ffffff',
+  lime: '#2a5ada',
+  on: '#e3e9f8',
+  chipBg: '#eef2fa',
+  glass: 'rgba(255,255,255,0.94)',
+  vol: 'rgba(139,147,168,0.45)',
+  volUp: 'rgba(42,90,218,0.4)',
+}
+export type Skin = 't7' | 'gecko'
+export const C = { ...DARK, dark: true, skin: 'gecko' as Skin }
+export function applyScheme(s: 'light' | 'dark' | null | undefined, skin: Skin = 'gecko') {
+  const light = s === 'light'
+  const pal = skin === 'gecko' ? (light ? LIGHT : DARK) : light ? T7_LIGHT : T7_DARK
+  Object.assign(C, { ...pal, dark: !light, skin })
 }
 // Geist, the site's font, one family per weight (Android ignores fontWeight on custom fonts)
 export const F = {

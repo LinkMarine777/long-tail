@@ -3,9 +3,10 @@
 import Constants from 'expo-constants'
 import { router } from 'expo-router'
 import { ReactNode } from 'react'
-import { Pressable, ScrollView, View } from 'react-native'
+import { Linking, Pressable, ScrollView, View } from 'react-native'
 import { C } from '@/constants/theme'
-import { BrainMark, Ic, LT_TOOLS, LTK, LTLogo, T7Mark } from '@/components/icons'
+import { BrainMark, Gecko, Ic, LT_TOOLS, LTK, LTLogo, T7Mark } from '@/components/icons'
+import { openIntro } from '@/components/intro'
 import { Dim, Row, Sheet, T } from '@/components/ui'
 import { useSession } from '@/features/session'
 import { short } from '@/utils/fmt'
@@ -125,6 +126,14 @@ export function MenuSheet({
                 close()
               },
             )}
+        {head('HELP')}
+        {item(<Gecko w={26} />, 'How it works', 'The intro again: features and the gecko theme', go(openIntro))}
+        {item(
+          <T7Mark h={14} dark={C.dark} gecko={false} />,
+          'The full Terminal 7',
+          'Every coin, the brain, the leaderboard: terminal7.xyz',
+          () => void Linking.openURL('https://terminal7.xyz'),
+        )}
         <Row style={{ justifyContent: 'center', paddingTop: 18 }}>
           <Dim size={11.5}>Terminal 7 · version {Constants.expoConfig?.version} · paper trading only, not advice</Dim>
         </Row>

@@ -1,11 +1,12 @@
 import { useFonts } from 'expo-font'
 import { Stack } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useColorScheme, View } from 'react-native'
 import 'react-native-reanimated'
 import { AppProviders } from '@/components/app-providers'
 import { Splash } from '@/components/splash'
+import { Intro, introSeen, onOpenIntro } from '@/components/intro'
 import { applyScheme, C, FONTS } from '@/constants/theme'
 
 export default function RootLayout() {
@@ -13,6 +14,13 @@ export default function RootLayout() {
   applyScheme(scheme)
   const [loaded] = useFonts(FONTS)
   const [intro, setIntro] = useState(true)
+  const [tour, setTour] = useState(false)
+  const [seen, setSeen] = useState(true)
+  useEffect(() => {
+    void introSeen().then(setSeen)
+    onOpenIntro(() => setTour(true))
+    return () => onOpenIntro(null)
+  }, [])
   if (!loaded) return <View style={{ flex: 1, backgroundColor: '#070a14' }} />
   return (
     <AppProviders key={scheme || 'dark'}>
@@ -24,6 +32,13 @@ export default function RootLayout() {
         <Stack.Screen name="ranks" />
       </Stack>
       {intro ? <Splash onDone={() => setIntro(false)} /> : null}
+      <Intro
+        open={(!intro && !seen) || tour}
+        done={() => {
+          setSeen(true)
+          setTour(false)
+        }}
+      />
       <StatusBar style={intro || C.dark ? 'light' : 'dark'} />
     </AppProviders>
   )
