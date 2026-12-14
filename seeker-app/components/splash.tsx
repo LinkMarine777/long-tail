@@ -1,4 +1,4 @@
-// The loading screen, 1.4 s: the gecko (our own drawing, not CoinGecko's mascot) darts in from a random edge on a new
+// The loading screen, 1.4 s, picking up from the phone's launch screen (the T7 letters alone, the same size and place): the gecko (our own drawing, not CoinGecko's mascot) darts in from a random edge on a new
 // curve every launch, its tail streaming behind it (0.7 s); it stops on the T7 mark, its tail becoming the dash (0.25 s);
 // then the mark glides up into the header's place (0.45 s) as the app shows through. Every move runs on the native
 // driver (transforms and opacity only), so it stays smooth while the app loads behind it. A tap skips it; reduce
@@ -8,7 +8,7 @@ import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, useWindowDi
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Gecko, T7Mark } from '@/components/icons'
 
-const BG = '#070a14',
+const BG = '#060d09',
   MH = 54, // the mark's height in the middle of the screen
   MW = MH * (70 / 42),
   HH = 25, // the header's mark (components/header.tsx)
@@ -104,7 +104,6 @@ export function Splash({ onDone }: { onDone: () => void }) {
   const dy = fly.interpolate({ inputRange: [0, 1], outputRange: [0, hy - H / 2] })
   const sc = fly.interpolate({ inputRange: [0, 1], outputRange: [1, HH / MH] })
   const pop = land.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 1.06, 1] })
-  const letters = run.interpolate({ inputRange: [0, 0.55, 1], outputRange: [0, 0, 1] })
   const bg = fly.interpolate({ inputRange: [0, 0.15, 1], outputRange: [1, 1, 0] })
   // the flying mark hands over to the header's own mark as it arrives, so there is never a double
   const markOp = fly.interpolate({ inputRange: [0, 0.7, 1], outputRange: [1, 1, 0] })
@@ -151,9 +150,8 @@ export function Splash({ onDone }: { onDone: () => void }) {
             transform: [{ translateX: dx }, { translateY: dy }, { scale: Animated.multiply(sc, pop) }],
           }}
         >
-          <Animated.View style={{ opacity: letters }}>
-            <T7Mark h={MH} gecko={false} />
-          </Animated.View>
+          {/* the letters are on screen from the first frame: the phone's launch screen shows them at this size and place */}
+          <T7Mark h={MH} gecko={false} />
           <Animated.View style={[StyleSheet.absoluteFill, { opacity: land }]}>
             <T7Mark h={MH} />
           </Animated.View>

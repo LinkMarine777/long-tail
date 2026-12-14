@@ -21,7 +21,7 @@ export default function RootLayout() {
     onOpenIntro(() => setTour(true))
     return () => onOpenIntro(null)
   }, [])
-  if (!loaded) return <View style={{ flex: 1, backgroundColor: '#070a14' }} />
+  if (!loaded) return <View style={{ flex: 1, backgroundColor: '#060d09' }} />
   return (
     <AppProviders key={scheme || 'dark'}>
       <Stack
