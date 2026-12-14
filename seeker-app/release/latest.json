@@ -1,6 +1,6 @@
 {
-  "versionCode": 12,
-  "version": "1.3.8",
-  "url": "https://github.com/LinkMarine777/long-tail/raw/8a0beda9dfcf6902480240410e66868f26a63b86/seeker-app/release/terminal7-seeker-1.3.8.apk",
-  "notes": "Your wallet opens full screen like Terminal 7's: a Real | Paper switch, your balance with its chart, holdings, inbox, tips and referrals, and your paper positions graded by CoinGecko. A gecko walks you through the intro."
+  "versionCode": 13,
+  "version": "1.3.9",
+  "url": "https://github.com/LinkMarine777/long-tail/raw/70dd97f6da88f9fb7ce3b85216ac153502ee2da6/seeker-app/release/terminal7-seeker-1.3.9.apk",
+  "notes": "A new, calmer intro: seven steps with the gecko as your guide, and little geckos running the brain's links."
 }
