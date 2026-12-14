@@ -6,13 +6,14 @@ import { View } from 'react-native'
 import { C } from '@/constants/theme'
 import { Btn, Dim, Err, Row, Sheet, T, upDn } from '@/components/ui'
 import { useSession } from '@/features/session'
-import { paperMe } from '@/utils/api'
+import { paperMe, seekerMe } from '@/utils/api'
 import { pct } from '@/utils/fmt'
 
 export function WalletSheet({ open, close, onPositions }: { open: boolean; close: () => void; onPositions: () => void }) {
   const { session, signIn, signOut } = useSession()
   const qc = useQueryClient()
   const q = useQuery({ queryKey: ['paper'], queryFn: paperMe, enabled: !!session && open, refetchInterval: 15000 })
+  const sk = useQuery({ queryKey: ['seeker', session?.w], queryFn: seekerMe, enabled: !!session && open, staleTime: 3600000 })
   const conn = useMutation({ mutationFn: signIn, onSuccess: () => qc.invalidateQueries() })
   const d = q.data
   const w = session?.w || ''
@@ -35,8 +36,22 @@ export function WalletSheet({ open, close, onPositions }: { open: boolean; close
           <>
             <Row style={{ justifyContent: 'space-between' }}>
               <View style={{ flex: 1 }}>
-                <Dim size={12}>CONNECTED</Dim>
-                <T w="b" size={16} mono>
+                <Row gap={8}>
+                  <Dim size={12}>CONNECTED</Dim>
+                  {sk.data?.sgt && (
+                    <View style={{ paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6, backgroundColor: C.ac }}>
+                      <T w="b" size={10.5} c={C.onAc} style={{ letterSpacing: 0.6 }}>
+                        SEEKER
+                      </T>
+                    </View>
+                  )}
+                </Row>
+                {sk.data?.skr ? (
+                  <T w="b" size={17} numberOfLines={1}>
+                    {sk.data.skr}
+                  </T>
+                ) : null}
+                <T w={sk.data?.skr ? 'm' : 'b'} size={sk.data?.skr ? 13 : 16} c={sk.data?.skr ? C.txt2 : undefined} mono>
                   {w.slice(0, 6)}…{w.slice(-6)}
                 </T>
               </View>

@@ -123,6 +123,9 @@ export type Paper = {
   xr: { n: number; cg: number | null; jup: number | null }
 }
 export const paperMe = () => req<Paper>('/sim/me', { auth: true })
+// the signed-in wallet's .skr name and Seeker badge, decided on Terminal 7's server (never in the app)
+export type SeekerInfo = { w: string; skr: string | null; primary: boolean; sgt: boolean | null; devices: number | null }
+export const seekerMe = () => req<SeekerInfo>('/me/seeker', { auth: true })
 export const paperBuy = (m: string, sol: number) =>
   req<{ me: Paper }>('/sim/trade', { method: 'POST', auth: true, body: { m, sol, side: 'buy' } })
 export const paperSell = (id: number, frac = 1) =>
