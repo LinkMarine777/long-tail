@@ -1,9 +1,11 @@
-// The loading screen, 1.4 s, picking up from the phone's launch screen (the T7 letters alone, the same size and place): the gecko (our own drawing, not CoinGecko's mascot) darts in from a random edge on a new
-// curve every launch, its tail streaming behind it (0.7 s); it stops on the T7 mark, its tail becoming the dash (0.25 s);
-// then the mark glides up into the header's place (0.45 s) as the app shows through. Every move runs on the native
-// driver (transforms and opacity only), so it stays smooth while the app loads behind it. A tap skips it; reduce
-// motion shows the mark and fades.
-import { useEffect, useMemo, useState } from 'react'
+// The loading screen, picking up from the phone's launch screen (the T7 letters alone, the same size and place).
+// 1. The letters glide up into the header's place (0.6 s) as the app shows through.
+// 2. Then the gecko (our own drawing, not CoinGecko's mascot) runs in on its own, from a random edge on a new curve
+//    every launch, its tail streaming behind it, shrinking as it goes until it lands on the header's mark (1.1 s).
+// The header draws its own mark meanwhile: nothing while the letters fly, the letters alone once they land, the full
+// mark once the gecko lands (useHeaderMark). Every move runs on the native driver (transforms and opacity only), so it
+// stays smooth while the app loads behind it. A tap skips it; reduce motion shows the mark and fades.
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Gecko, T7Mark } from '@/components/icons'
@@ -12,11 +14,28 @@ const BG = '#060d09',
   MH = 54, // the mark's height in the middle of the screen
   MW = MH * (70 / 42),
   HH = 25, // the header's mark (components/header.tsx)
+  HW = HH * (70 / 42),
   GW = 58,
   GH = GW / 2,
-  N = 32, // points sampled along the curve
+  N = 64, // points sampled along the curve
   DOTS = 30, // tail pieces streaming behind the gecko (close enough to read as one tapering line)
-  LAG = 0.011
+  LAG = 0.009
+
+// what the header's mark shows: 0 nothing (the letters are flying), 1 the letters, 2 the full mark
+type HM = 0 | 1 | 2
+let hm: HM = 2
+const subs = new Set<() => void>()
+const setHM = (v: HM) => {
+  hm = v
+  subs.forEach((f) => f())
+}
+const sub = (f: () => void) => {
+  subs.add(f)
+  return () => {
+    subs.delete(f)
+  }
+}
+export const useHeaderMark = () => useSyncExternalStore(sub, () => hm)
 
 export function Splash({ onDone }: { onDone: () => void }) {
   const { width: W, height: H } = useWindowDimensions()
@@ -25,42 +44,57 @@ export function Splash({ onDone }: { onDone: () => void }) {
   const [step] = useState(() => new Animated.Value(0))
   const [land] = useState(() => new Animated.Value(0))
   const [fly] = useState(() => new Animated.Value(0))
+  const [open, setOpen] = useState(false) // the app shows: taps go through to it
 
-  // the mark sits in the middle; the gecko lands where the mark's own gecko sits (its tail is the dash under the 7)
+  // the mark starts in the middle and ends on the header's mark
   const mx = W / 2 - MW / 2,
     my = H / 2 - MH / 2
-  const k = MH / 42
-  const end = [mx + (43 + 0.64 * 20) * k, my + (29.6 + 0.64 * 10) * k] // the centre of the mark's own gecko
-  const gs = (0.64 * 40 * k) / GW // the runner shrinks to that gecko's size as it lands
-  const [rnd] = useState(() => [Math.random(), Math.random(), Math.random(), Math.random()])
+  const hx = 12 + 24 + 10 + HW / 2,
+    hy = ins.top + 29
+  // the gecko lands where the header mark's own gecko sits (its tail is the dash under the 7)
+  const kk = HH / 42
+  const end = [hx - HW / 2 + (43 + 0.64 * 20) * kk, hy - HH / 2 + (29.6 + 0.64 * 10) * kk]
+  const gs = (0.64 * 40 * kk) / GW // the runner's size when it lands
+  const [rnd] = useState(() => Array.from({ length: 6 }, () => Math.random()))
   const path = useMemo(() => {
     const r = rnd[0],
-      side = Math.floor(rnd[1] * 4)
+      side = Math.floor(rnd[1] * 3) // the left, right or bottom edge (the top is where it lands)
     const P0 = [
-      [-40, H * (0.15 + 0.7 * r)],
-      [W + 40, H * (0.15 + 0.7 * r)],
-      [W * (0.1 + 0.8 * r), -40],
-      [W * (0.1 + 0.8 * r), H + 40],
+      [-50, H * (0.35 + 0.55 * r)],
+      [W + 50, H * (0.35 + 0.55 * r)],
+      [W * (0.1 + 0.8 * r), H + 50],
     ][side]
     const P3 = end
-    // the last stretch comes in level from the left, so the trailing tail lies along the dash as it arrives
-    const P2 = [P3[0] - W * 0.32, P3[1]]
-    const P1 = [W * (0.2 + 0.6 * rnd[2]), H * (0.2 + 0.6 * rnd[3])]
+    // the last stretch comes in level, heading right, so the tail lies along the dash as it arrives
+    const P2 = [P3[0] - W * (0.18 + 0.12 * rnd[4]), P3[1] + H * 0.02 * rnd[5]]
+    const P1 = [W * (0.15 + 0.7 * rnd[2]), H * (0.3 + 0.45 * rnd[3])]
     const bz = (t: number, i: number) =>
       (1 - t) ** 3 * P0[i] + 3 * (1 - t) ** 2 * t * P1[i] + 3 * (1 - t) * t * t * P2[i] + t ** 3 * P3[i]
     const ts = Array.from({ length: N + 1 }, (_, i) => i / N)
     const xs = ts.map((t) => bz(t, 0)),
       ys = ts.map((t) => bz(t, 1))
+    // the heading from the curve's direction, unwrapped, then smoothed so the body turns rather than snaps
     let prev = 0
-    const rs = ts.map((t) => {
-      const a = (Math.atan2(bz(Math.min(1, t + 0.01), 1) - bz(t, 1), bz(Math.min(1, t + 0.01), 0) - bz(t, 0)) * 180) / Math.PI
+    const raw = ts.map((t) => {
+      const t2 = Math.min(1, t + 0.02),
+        t1 = Math.max(0, t2 - 0.04)
+      const a = (Math.atan2(bz(t2, 1) - bz(t1, 1), bz(t2, 0) - bz(t1, 0)) * 180) / Math.PI
       let d = a - prev
       while (d > 180) d -= 360
       while (d < -180) d += 360
       prev = t === 0 ? a : prev + d
       return prev
     })
-    rs[N] = 0
+    raw[N] = 0
+    const rs = raw.map((_, i) => {
+      let s = 0,
+        n = 0
+      for (let j = Math.max(0, i - 3); j <= Math.min(N, i + 3); j++) {
+        s += raw[j]
+        n++
+      }
+      return i === N ? 0 : s / n
+    })
     return { ts, xs, ys, rs: rs.map((v) => v + 'deg') }
     // a new curve each launch only
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -68,28 +102,35 @@ export function Splash({ onDone }: { onDone: () => void }) {
 
   useEffect(() => {
     let live = true
-    const legs = Animated.loop(Animated.timing(step, { toValue: 1, duration: 120, easing: Easing.linear, useNativeDriver: true }))
-    const out = () =>
-      Animated.sequence([
-        Animated.timing(land, { toValue: 1, duration: 250, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
-        Animated.timing(fly, { toValue: 1, duration: 450, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
-      ]).start(() => live && onDone())
+    setHM(0)
+    const legs = Animated.loop(Animated.timing(step, { toValue: 1, duration: 140, easing: Easing.linear, useNativeDriver: true }))
+    const finish = () => {
+      setHM(2)
+      if (live) onDone()
+    }
     AccessibilityInfo.isReduceMotionEnabled().then((still) => {
       if (!live) return
       if (still) {
-        run.setValue(1)
-        land.setValue(1)
+        setHM(2)
         return Animated.timing(fly, { toValue: 1, duration: 300, useNativeDriver: true }).start(() => live && onDone())
       }
-      legs.start()
-      Animated.timing(run, { toValue: 1, duration: 700, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start(() => {
-        legs.stop()
-        if (live) out()
+      Animated.timing(fly, { toValue: 1, duration: 600, easing: Easing.inOut(Easing.cubic), useNativeDriver: true }).start(() => {
+        if (!live) return
+        setHM(1) // the letters are home: the header takes over, the gecko sets off
+        setOpen(true)
+        legs.start()
+        Animated.timing(run, { toValue: 1, duration: 1100, easing: Easing.inOut(Easing.sin), useNativeDriver: true }).start(() => {
+          legs.stop()
+          if (!live) return
+          setHM(2)
+          Animated.timing(land, { toValue: 1, duration: 220, easing: Easing.out(Easing.quad), useNativeDriver: true }).start(finish)
+        })
       })
     })
     return () => {
       live = false
       legs.stop()
+      setHM(2)
     }
     // one run per mount
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -98,23 +139,23 @@ export function Splash({ onDone }: { onDone: () => void }) {
   const at = (lag: number, arr: any[]) =>
     run.interpolate({ inputRange: path.ts.map((t) => t + lag), outputRange: arr, extrapolate: 'clamp' })
   // the glide into the header: the mark's centre moves to the header mark's centre and shrinks to its size
-  const hx = 12 + 24 + 10 + (HH * (70 / 42)) / 2,
-    hy = ins.top + 29
   const dx = fly.interpolate({ inputRange: [0, 1], outputRange: [0, hx - W / 2] })
   const dy = fly.interpolate({ inputRange: [0, 1], outputRange: [0, hy - H / 2] })
   const sc = fly.interpolate({ inputRange: [0, 1], outputRange: [1, HH / MH] })
-  const pop = land.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 1.06, 1] })
-  const bg = fly.interpolate({ inputRange: [0, 0.15, 1], outputRange: [1, 1, 0] })
-  // the flying mark hands over to the header's own mark as it arrives, so there is never a double
-  const markOp = fly.interpolate({ inputRange: [0, 0.7, 1], outputRange: [1, 1, 0] })
-  const runner = land.interpolate({ inputRange: [0, 0.6, 1], outputRange: [1, 0, 0] })
+  const bg = fly.interpolate({ inputRange: [0, 0.2, 1], outputRange: [1, 1, 0] })
+  const markOp = fly.interpolate({ inputRange: [0, 0.999, 1], outputRange: [1, 1, 0] })
+  // the runner shows only once the letters are home, and hands over to the header's gecko as it lands
+  const runner = Animated.multiply(
+    run.interpolate({ inputRange: [0, 0.001, 1], outputRange: [0, 1, 1] }),
+    land.interpolate({ inputRange: [0, 1], outputRange: [1, 0] })
+  )
   const a = step.interpolate({ inputRange: [0, 0.5, 0.501, 1], outputRange: [1, 1, 0, 0] })
   const b = step.interpolate({ inputRange: [0, 0.5, 0.501, 1], outputRange: [0, 0, 1, 1] })
 
   return (
-    <View style={[StyleSheet.absoluteFill, { zIndex: 100 }]} pointerEvents="box-none">
-      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: BG, opacity: bg }]} />
-      <Pressable style={StyleSheet.absoluteFill} onPress={onDone} accessibilityLabel="Skip">
+    <View style={[StyleSheet.absoluteFill, { zIndex: 100 }]} pointerEvents={open ? 'none' : 'box-none'}>
+      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: BG, opacity: bg }]} pointerEvents="none" />
+      <Pressable style={StyleSheet.absoluteFill} onPress={onDone} accessibilityLabel="Skip" disabled={open}>
         {/* the tail streaming behind: pieces that follow the same curve a little later, thin and yellow at the tip */}
         {Array.from({ length: DOTS }, (_, i) => {
           const f = 1 - i / DOTS,
@@ -132,8 +173,9 @@ export function Splash({ onDone }: { onDone: () => void }) {
                 backgroundColor: f > 0.5 ? '#4bcc00' : '#f9d84a',
                 opacity: Animated.multiply(runner, 0.25 + 0.75 * f),
                 transform: [
-                  { translateX: at((i + 1) * LAG, path.xs.map((x) => x - 9 * (1 - f))) },
+                  { translateX: at((i + 1) * LAG, path.xs) },
                   { translateY: at((i + 1) * LAG, path.ys) },
+                  { scale: run.interpolate({ inputRange: [0, 1], outputRange: [1, Math.max(0.4, gs * 1.6)] }) },
                 ],
               }}
             />
@@ -147,14 +189,11 @@ export function Splash({ onDone }: { onDone: () => void }) {
             width: MW,
             height: MH,
             opacity: markOp,
-            transform: [{ translateX: dx }, { translateY: dy }, { scale: Animated.multiply(sc, pop) }],
+            transform: [{ translateX: dx }, { translateY: dy }, { scale: sc }],
           }}
         >
           {/* the letters are on screen from the first frame: the phone's launch screen shows them at this size and place */}
           <T7Mark h={MH} gecko={false} />
-          <Animated.View style={[StyleSheet.absoluteFill, { opacity: land }]}>
-            <T7Mark h={MH} />
-          </Animated.View>
         </Animated.View>
         <Animated.View
           style={{
@@ -168,7 +207,8 @@ export function Splash({ onDone }: { onDone: () => void }) {
               { translateX: at(0, path.xs) },
               { translateY: at(0, path.ys) },
               { rotate: at(0, path.rs) },
-              { scale: run.interpolate({ inputRange: [0, 0.75, 1], outputRange: [1, 1, gs] }) },
+              // shrinks the whole way, a little faster near the end, to the header gecko's size
+              { scale: run.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 0.55 + 0.45 * gs, gs] }) },
             ],
           }}
         >

@@ -6,6 +6,7 @@ import { Animated, Easing, Pressable, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { C } from '@/constants/theme'
 import { BrainMark, Ic, T7Mark } from '@/components/icons'
+import { useHeaderMark } from '@/components/splash'
 import { Logo, Row, T, upDn } from '@/components/ui'
 import { useSession } from '@/features/session'
 import { Asset, liveAge, trending } from '@/utils/api'
@@ -27,6 +28,7 @@ export function Header({
   onHome?: () => void
 }) {
   const ins = useSafeAreaInsets()
+  const mark = useHeaderMark()
   const { session } = useSession()
   const round = (bg: string, ch: React.ReactNode, on: () => void, label: string) => (
     <Pressable
@@ -58,7 +60,7 @@ export function Header({
           </Pressable>
         )}
         <Pressable onPress={onHome} disabled={!onHome} accessibilityLabel="Terminal" style={{ marginRight: 11 }}>
-          <T7Mark h={25} dark={C.dark} />
+          {mark ? <T7Mark h={25} dark={C.dark} gecko={mark === 2} /> : <View style={{ width: 25 * (70 / 42), height: 25 }} />}
           <LiveDot />
         </Pressable>
         <Pressable
