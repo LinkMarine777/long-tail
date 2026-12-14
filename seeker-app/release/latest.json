@@ -1,6 +1,6 @@
 {
-  "versionCode": 7,
-  "version": "1.3.3",
-  "url": "https://raw.githubusercontent.com/LinkMarine777/long-tail/9dc13166298775dc3b3057401cf81c7cc049c7e1/seeker-app/release/terminal7-seeker-1.3.3.apk",
-  "notes": "An intro with the gecko theme to claim, a sign-in that works with more wallets, your .skr name and Seeker badge, the Long Tail pages on the full screen, the live dot, and the new gecko app icon."
+  "versionCode": 8,
+  "version": "1.3.4",
+  "url": "https://raw.githubusercontent.com/LinkMarine777/long-tail/b872cfbd543b14a8cd329cc5a44cbcf357bb6629/seeker-app/release/terminal7-seeker-1.3.4.apk",
+  "notes": "The chart's tools as on the site: drawing tools on the left, zoom buttons, a snapshot, the price scale menu (log, percent, invert, countdown)."
 }
