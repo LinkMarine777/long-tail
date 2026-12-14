@@ -64,7 +64,7 @@ export const PANE_H = 78
 // timeframes and Price / MC; kept per coin. n = taps (0 = a path: taps until Done)
 export type DK =
   | 'segment' | 'ray' | 'hl' | 'hray' | 'vl' | 'chan' | 'pchan' | 'fib' | 'fan' | 'rect' | 'path' | 'long' | 'short' | 'text' | 'meas'
-export type Draw = { k: DK; p: [number, number][]; c?: string; t?: string }
+export type Draw = { k: DK; p: [number, number][]; c?: string; t?: string; lv?: number[] }
 const TOOLS: [DK, string, number][] = [
   ['segment', 'Trend line', 2],
   ['ray', 'Ray', 2],
@@ -103,6 +103,9 @@ const TI: Record<string, string> = {
   hide: 'M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z|c12,12,2.6',
   clr: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6',
   undo: 'M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3',
+  fibset: 'M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12|c16,6,2|c10,12,2|c18,18,2',
+  lock: 'M5 11h14v10H5zM8 11V7a4 4 0 018 0v4',
+  unlock: 'M5 11h14v10H5zM8 11V7a4 4 0 017.6-1.8',
 }
 function TIcon({ k, c, size = 18 }: { k: string; c: string; size?: number }) {
   const parts = (TI[k] || '').split('|')
@@ -119,6 +122,12 @@ function TIcon({ k, c, size = 18 }: { k: string; c: string; size?: number }) {
   )
 }
 const FIB = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1]
+const FIBSETS: [string, string][] = [
+  ['Standard', '0, 0.236, 0.382, 0.5, 0.618, 0.786, 1'],
+  ['Quarters', '0, 0.25, 0.5, 0.75, 1'],
+  ['Thirds', '0, 0.333, 0.667, 1'],
+  ['+ extensions', '0, 0.382, 0.5, 0.618, 1, 1.272, 1.618'],
+]
 const dist = (t: any[]) => (t.length > 1 ? Math.hypot(t[0].pageX - t[1].pageX, t[0].pageY - t[1].pageY) : 1)
 
 // T7's consolidation box: counted back from now while the closes stay within 35% of each other
@@ -175,7 +184,7 @@ function makePR(G0: { current: any }, setCross: (c: null | { x: number; y: numbe
   onMoveShouldSetPanResponder: () => true,
   onPanResponderTerminationRequest: () => {
   const g = G0.current
-  return !(g.mode === 'pinch' || g.mode === 'cross' || g.mode === 'pan' || g.c?.tool)
+  return !(g.mode === 'pinch' || g.mode === 'cross' || g.mode === 'pan' || g.mode === 'move' || g.c?.tool)
   },
   onPanResponderGrant: (e) => {
   const g = G0.current,
@@ -188,6 +197,10 @@ function makePR(G0: { current: any }, setCross: (c: null | { x: number; y: numbe
   g.c.touch?.()
   g.d0 = dist(t as any)
   clearTimeout(g.lp)
+  if (!g.c.tool && t.length < 2 && g.c.grab?.(g.x0, g.y0)) {
+    g.mode = 'move'
+    return
+  }
   if (!g.c.tool && t.length < 2)
     g.lp = setTimeout(() => {
       if (g.mode === 'idle') {
@@ -211,6 +224,10 @@ function makePR(G0: { current: any }, setCross: (c: null | { x: number; y: numbe
     return
   }
   if (g.c.tool) return
+  if (g.mode === 'move') {
+    g.c.drag(s2.dx, s2.dy)
+    return
+  }
   if (g.mode === 'cross') {
     setCross({ x: e.nativeEvent.locationX, y: e.nativeEvent.locationY })
     return
@@ -231,7 +248,13 @@ function makePR(G0: { current: any }, setCross: (c: null | { x: number; y: numbe
   const g = G0.current
   clearTimeout(g.lp)
   const tap = Math.abs(s2.dx) < 8 && Math.abs(s2.dy) < 8 && Date.now() - g.t0 < 350
+  if (g.mode === 'move') {
+    g.c.drop(tap)
+    g.mode = 'idle'
+    return
+  }
   if (g.c.tool && tap) g.c.place(g.x0, g.y0)
+  else if (tap && g.mode === 'idle' && g.c.pick(g.x0, g.y0)) g.lastTap = 0
   else if (tap && g.mode === 'idle') {
     if (Date.now() - g.lastTap < 320) {
       g.lastTap = 0
@@ -308,6 +331,23 @@ export const PriceChart = memo(function PriceChart({
   const [dr, setDr] = useState<{ id: string; l: Draw[] }>({ id: '', l: [] })
   const draws = dr.id === id ? dr.l : []
   const [hide, setHide] = useState(false)
+  // (as the site) lock: drawings can't be picked, moved or deleted while it's on; fib levels: your own, for new fibs or the
+  // picked one. Both kept on the phone
+  const [sel, setSel] = useState<number | null>(null)
+  const [lock, setLock] = useState(false)
+  const [fibLv, setFibLv] = useState<number[]>(FIB)
+  const [fibOpen, setFibOpen] = useState(false)
+  const [fibTxt, setFibTxt] = useState('')
+  const mv = useRef<[number, number][] | null>(null)
+  useEffect(() => {
+    AsyncStorage.multiGet(['t7drawLock', 't7fibLv'])
+      .then(([l, f]) => {
+        if (l[1] === '1') setLock(true)
+        const v = f[1] ? f[1].split(',').filter((q) => q.trim()).map(Number).filter(isFinite) : []
+        if (v.length > 1) setFibLv(v)
+      })
+      .catch(() => {})
+  }, [])
   const [snap, setSnap] = useState(false)
   const shot = useRef<any>(null)
   const G0 = useRef<any>({ mode: 'idle', lastTap: 0 })
@@ -708,7 +748,7 @@ export const PriceChart = memo(function PriceChart({
     if (d.k === 'fib')
       return (
         <G key={'dr' + j}>
-          {FIB.map((f) => {
+          {(d.lv || FIB).map((f) => {
             const v = (p2[1] + (p1[1] - p2[1]) * f) * k,
               yy = y(v)
             return (
@@ -746,10 +786,10 @@ export const PriceChart = memo(function PriceChart({
         <G key={'dr' + j}>
           <Rect x={x1} y={Math.min(y1, y2)} width={xr - x1} height={Math.abs(y2 - y1)} fill="rgba(57,255,106,.16)" />
           {y3 != null && <Rect x={x1} y={Math.min(y1, y3)} width={xr - x1} height={Math.abs(y3 - y1)} fill="rgba(255,51,85,.16)" />}
-          <Line x1={x1} x2={xr} y1={y1} y2={y1} stroke="#c9d3ee" strokeWidth={1} />
+          <Line x1={x1} x2={xr} y1={y1} y2={y1} stroke={C.txt2} strokeWidth={1} />
           {tag(x1 + 4, y2, 'Target ' + f2(pc(p2[1])), '#1f9d4c')}
           {p3 && y3 != null && tag(x1 + 4, y3, 'Stop ' + f2(pc(p3[1])), '#c42a42')}
-          {tag(x1 + 4, y1, (lg ? 'Long' : 'Short') + (p3 ? ' · R:R ' + (Math.abs(pc(p2[1])) / Math.max(1e-9, Math.abs(pc(p3[1])))).toFixed(2) : ''), '#2a3550')}
+          {tag(x1 + 4, y1, (lg ? 'Long' : 'Short') + (p3 ? ' · R:R ' + (Math.abs(pc(p2[1])) / Math.max(1e-9, Math.abs(pc(p3[1])))).toFixed(2) : ''), C.dark ? '#22382b' : '#5d7458')}
         </G>
       )
     }
@@ -814,7 +854,7 @@ export const PriceChart = memo(function PriceChart({
     }
     const pts = [...pend, pt]
     if (need && pts.length >= need) {
-      saveDraws([...draws, { k: tool, p: pts, c: dcol }])
+      saveDraws([...draws, { k: tool, p: pts, c: dcol, ...(tool === 'fib' ? { lv: fibLv } : {}) }])
       setPend([])
       setTool(null)
     } else setPend(pts)
@@ -824,8 +864,62 @@ export const PriceChart = memo(function PriceChart({
     clearTimeout(zt.current)
     zt.current = setTimeout(() => setZb(false), 3000)
   }
+  // a drawing under the finger: its line for the lines, its box for the rest (18 px of slack)
+  const hitOf = (d: Draw, x: number, yy: number) => {
+    const P2 = d.p.map(([t, v]) => [xt(t), y(v * k)] as [number, number])
+    const S = 18
+    if (d.k === 'hl') return Math.abs(yy - P2[0][1]) < S
+    if (d.k === 'hray') return Math.abs(yy - P2[0][1]) < S && x > P2[0][0] - S
+    if (d.k === 'vl') return Math.abs(x - P2[0][0]) < S
+    let x0 = Math.min(...P2.map((q) => q[0])),
+      x1 = Math.max(...P2.map((q) => q[0])),
+      y0 = Math.min(...P2.map((q) => q[1])),
+      y1 = Math.max(...P2.map((q) => q[1]))
+    if (d.k === 'fib' || d.k === 'ray' || d.k === 'fan') x1 = PW
+    if (d.k === 'long' || d.k === 'short') x1 = Math.max(x1, x0 + 60)
+    if (d.k === 'text') {
+      x1 = x0 + (d.t || '').length * 7 + 12
+      y0 -= 20
+    }
+    return x > x0 - S && x < x1 + S && yy > y0 - S && yy < y1 + S
+  }
+  const hitIdx = (x: number, yy: number) => {
+    for (let i = draws.length - 1; i >= 0; i--) if (hitOf(draws[i], x, yy)) return i
+    return -1
+  }
+  const pick = (x: number, yy: number) => {
+    if (lock || hide) return false
+    const i = hitIdx(x, yy)
+    if (i >= 0) {
+      setSel(i)
+      return true
+    }
+    if (sel != null) {
+      setSel(null)
+      return true
+    }
+    return false
+  }
+  const grab = (x: number, yy: number) => {
+    if (lock || hide || sel == null || !draws[sel] || !hitOf(draws[sel], x, yy)) return false
+    mv.current = draws[sel].p.map((q) => [q[0], q[1]] as [number, number])
+    return true
+  }
+  const drag = (dx: number, dy: number) => {
+    if (sel == null || !mv.current) return
+    const dc = Math.round(dx / cw)
+    const p3 = mv.current.map(([t, v]) => {
+      const i = Math.max(0, Math.min(n - 1, idx(t) + dc))
+      return [ts(data[i]), yv(y(v * k) + dy) / (k || 1)] as [number, number]
+    })
+    setDr({ id, l: draws.map((d, i) => (i === sel ? { ...d, p: p3 } : d)) })
+  }
+  const drop = () => {
+    mv.current = null
+    saveDraws(draws)
+  }
   // eslint-disable-next-line react-hooks/refs -- the current view for the touch handlers
-  G0.current.c = { vis, off, cw, tool, place, setView, touch }
+  G0.current.c = { vis, off, cw, tool, place, setView, touch, pick, grab, drag, drop }
   const share = async () => {
     try {
       setSnap(true)
@@ -858,10 +952,10 @@ export const PriceChart = memo(function PriceChart({
         touch()
       }}
       accessibilityLabel={lbl}
-      style={{ width: 30, height: 30, borderRadius: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(26,36,68,.85)' }}
+      style={{ width: 30, height: 30, borderRadius: 8, alignItems: 'center', justifyContent: 'center', backgroundColor: C.glass, borderWidth: 1, borderColor: C.ln2 }}
     >
       <Svg width={16} height={16} viewBox="0 0 24 24">
-        <Path d={d} stroke="#c9d3ee" strokeWidth={2} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+        <Path d={d} stroke={C.txt2} strokeWidth={2} fill="none" strokeLinecap="round" strokeLinejoin="round" />
       </Svg>
     </Pressable>
   )
@@ -872,25 +966,136 @@ export const PriceChart = memo(function PriceChart({
       {/* the drawing tools: a column on the chart's left, as the site's */}
       {tools && (
         <ScrollView style={{ position: 'absolute', left: 0, top: 0, width: 38, height: H, backgroundColor: C.pn2 }} contentContainerStyle={{ alignItems: 'center', gap: 2, paddingVertical: 4 }}>
-          {TOOLS.map(([t2, nm]) =>
+          {TOOLS.map(([t2, nm]) => [
             sq(<TIcon k={t2} c={tool === t2 ? C.ac2 : C.txt2} />, () => {
               setTool(tool === t2 ? null : t2)
               setPend([])
+              setSel(null)
               if (tool !== t2) setTools(false) // out of the way while placing it
             }, tool === t2, nm, t2),
-          )}
+            t2 === 'fib'
+              ? sq(<TIcon k="fibset" c={C.txt2} />, () => {
+                  const sf = sel != null && draws[sel]?.k === 'fib' ? draws[sel] : null
+                  setFibTxt((sf?.lv || fibLv).join(', '))
+                  setFibOpen(true)
+                }, false, 'Fib levels: your own (e.g. 0.25, 0.5, 0.75)', 'fibset')
+              : null,
+          ])}
           <View style={{ height: 1, width: 24, backgroundColor: C.ln2, marginVertical: 3 }} />
           {sq(
             <View style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: dcol }} />,
-            () => setDcol(DCOL[(DCOL.indexOf(dcol) + 1) % DCOL.length]),
+            () => {
+              // as the site: the picked drawing's colour, else new ones'
+              const c2 = DCOL[(DCOL.indexOf(sel != null && draws[sel]?.c ? draws[sel].c! : dcol) + 1) % DCOL.length]
+              if (sel != null && draws[sel]) saveDraws(draws.map((d, i) => (i === sel ? { ...d, c: c2 } : d)))
+              else setDcol(c2)
+            },
             false,
-            'Colour for new drawings',
+            sel != null ? 'Colour of the picked drawing' : 'Colour for new drawings',
           )}
-          {sq(<TIcon k="undo" c={C.txt2} />, () => saveDraws(draws.slice(0, -1)), false, 'Undo the last drawing')}
+          {sq(<TIcon k={lock ? 'lock' : 'unlock'} c={lock ? C.ac2 : C.txt2} />, () => {
+            setLock(!lock)
+            setSel(null)
+            void AsyncStorage.setItem('t7drawLock', lock ? '0' : '1').catch(() => {})
+          }, lock, lock ? 'Drawings locked (tap to unlock)' : 'Lock drawings')}
+          {sq(<TIcon k="undo" c={C.txt2} />, () => {
+            saveDraws(draws.slice(0, -1))
+            setSel(null)
+          }, false, 'Undo the last drawing')}
           {sq(<TIcon k="hide" c={hide ? C.ac2 : C.txt2} />, () => setHide(!hide), hide, hide ? 'Show drawings' : 'Hide drawings')}
-          {sq(<TIcon k="clr" c={C.txt2} />, () => saveDraws([]), false, 'Remove every drawing')}
+          {sq(<TIcon k="clr" c={C.txt2} />, () => {
+            saveDraws([])
+            setSel(null)
+          }, false, 'Remove every drawing')}
         </ScrollView>
       )}
+      {/* the picked drawing: drag it to move it; Delete (and Fib levels for a fib) */}
+      {sel != null && draws[sel] && !tl && (
+        <View style={{ position: 'absolute', left: DW + 6, top: cross ? 24 : 6, flexDirection: 'row', gap: 6, alignItems: 'center' }}>
+          <View style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, backgroundColor: C.glass, borderWidth: 1, borderColor: C.ln2 }}>
+            <T size={11.5} c={C.ac2}>
+              {(TOOLS.find((t2) => t2[0] === draws[sel].k)?.[1] || '').split(':')[0] + ': drag to move'}
+            </T>
+          </View>
+          {draws[sel].k === 'fib' && (
+            <Pressable
+              onPress={() => {
+                setFibTxt((draws[sel].lv || fibLv).join(', '))
+                setFibOpen(true)
+              }}
+              style={{ paddingHorizontal: 9, paddingVertical: 4, borderRadius: 6, backgroundColor: C.glass, borderWidth: 1, borderColor: C.ln2 }}
+            >
+              <T w="s" size={11.5} c={C.txt2}>
+                Levels
+              </T>
+            </Pressable>
+          )}
+          <Pressable
+            onPress={() => {
+              saveDraws(draws.filter((_, i) => i !== sel))
+              setSel(null)
+            }}
+            style={{ paddingHorizontal: 9, paddingVertical: 4, borderRadius: 6, backgroundColor: C.rd }}
+          >
+            <T w="s" size={11.5} c="#fff">
+              Delete
+            </T>
+          </Pressable>
+        </View>
+      )}
+      {/* the fib levels: type your own or pick a set; the picked fib changes, else new fibs use them */}
+      <Modal visible={fibOpen} transparent animationType="fade" onRequestClose={() => setFibOpen(false)}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,.5)', justifyContent: 'center', padding: 24 }}>
+          <View style={{ backgroundColor: C.pn, borderRadius: 14, borderWidth: 1, borderColor: C.ln2, padding: 16, gap: 12 }}>
+            <T w="b" size={13} c={C.dim} style={{ letterSpacing: 1 }}>
+              {'FIB LEVELS' + (sel != null && draws[sel]?.k === 'fib' ? ' · THE PICKED FIB' : '')}
+            </T>
+            <TextInput
+              value={fibTxt}
+              onChangeText={setFibTxt}
+              keyboardType="numbers-and-punctuation"
+              autoFocus
+              style={{ color: C.ink, borderWidth: 1, borderColor: C.ln2, borderRadius: 10, padding: 10, fontFamily: F.mono, fontSize: 14, backgroundColor: C.inp }}
+            />
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+              {FIBSETS.map(([nm, v]) => (
+                <Pressable key={nm} onPress={() => setFibTxt(v)} style={{ paddingHorizontal: 9, paddingVertical: 5, borderRadius: 7, borderWidth: 1, borderColor: C.ln2 }}>
+                  <T size={12} c={C.txt2}>
+                    {nm}
+                  </T>
+                </Pressable>
+              ))}
+            </View>
+            <T size={11.5} c={C.dim}>
+              Numbers between commas: 1 is where you start the fib, 0 where you end it.
+            </T>
+            <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 16 }}>
+              <Pressable onPress={() => setFibOpen(false)} hitSlop={8}>
+                <T size={14} c={C.dim}>
+                  Cancel
+                </T>
+              </Pressable>
+              <Pressable
+                onPress={() => {
+                  const L = [...new Set(fibTxt.split(/[,\s]+/).map(Number).filter((v) => fibTxt.trim() && isFinite(v) && Math.abs(v) <= 10))].sort((p, q) => p - q)
+                  if (!L.length) return
+                  if (sel != null && draws[sel]?.k === 'fib') saveDraws(draws.map((d, i) => (i === sel ? { ...d, lv: L } : d)))
+                  else {
+                    setFibLv(L)
+                    void AsyncStorage.setItem('t7fibLv', L.join(',')).catch(() => {})
+                  }
+                  setFibOpen(false)
+                }}
+                hitSlop={8}
+              >
+                <T w="s" size={14} c={C.ac2}>
+                  Save
+                </T>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
       {/* the folded column's tab, in the chart's bottom-left corner */}
       <Pressable
         onPress={() => setTools(!tools)}
@@ -1223,6 +1428,7 @@ export const PriceChart = memo(function PriceChart({
               })}
           <Line x1={0} x2={PW} y1={y(last)} y2={y(last)} stroke={ac} strokeWidth={1.2} strokeDasharray="6 5" />
           {!hide && draws.map(drawOne)}
+          {!hide && sel != null && draws[sel] && draws[sel].p.map(([t, v], i) => <Circle key={'sh' + i} cx={xt(t)} cy={y(v * k)} r={5} fill={C.bg} stroke={draws[sel].c || DCOL[0]} strokeWidth={2} />)}
           {tool && pend.map(([t, v], i) => <Circle key={'pp' + i} cx={xt(t)} cy={y(v * k)} r={4} fill={dcol} />)}
           {tool === 'path' && pend.length > 1 && <Path d={pend.map(([t, v], i) => (i ? 'L' : 'M') + xt(t) + ' ' + y(v * k)).join(' ')} stroke={dcol} strokeWidth={1.5} fill="none" />}
           </G>
