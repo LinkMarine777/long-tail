@@ -16,6 +16,10 @@ export async function getSession(): Promise<Session | null> {
 }
 export const saveSession = (s: Session | null) => AsyncStorage.setItem(SESSION_KEY, JSON.stringify(s))
 
+// when the server last answered: the header's live dot is green while that's under 3 minutes ago (amber after), as on the site
+let lastOk = 0
+export const liveAge = () => (lastOk ? Date.now() - lastOk : Infinity)
+
 export async function req<T = any>(
   path: string,
   opt: { method?: string; body?: unknown; auth?: boolean } = {},
@@ -32,6 +36,7 @@ export async function req<T = any>(
   })
   const j = await r.json().catch(() => ({}))
   if (!r.ok) throw new Error(j.error || 'Request failed (' + r.status + ')')
+  lastOk = Date.now()
   return j as T
 }
 

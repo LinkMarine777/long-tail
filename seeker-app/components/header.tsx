@@ -8,7 +8,7 @@ import { C } from '@/constants/theme'
 import { BrainMark, Ic, T7Mark } from '@/components/icons'
 import { Logo, Row, T, upDn } from '@/components/ui'
 import { useSession } from '@/features/session'
-import { Asset, trending } from '@/utils/api'
+import { Asset, liveAge, trending } from '@/utils/api'
 import { pct, px } from '@/utils/fmt'
 
 export function Header({
@@ -57,19 +57,9 @@ export function Header({
             <Ic n="menu" size={24} c={C.txt2} />
           </Pressable>
         )}
-        <Pressable onPress={onHome} disabled={!onHome} accessibilityLabel="Terminal" style={{ marginRight: 8 }}>
+        <Pressable onPress={onHome} disabled={!onHome} accessibilityLabel="Terminal" style={{ marginRight: 11 }}>
           <T7Mark h={25} dark={C.dark} />
-          <View
-            style={{
-              position: 'absolute',
-              right: -8,
-              top: -3,
-              width: 7,
-              height: 7,
-              borderRadius: 4,
-              backgroundColor: '#22c55e',
-            }}
-          />
+          <LiveDot />
         </Pressable>
         <Pressable
           onPress={onSearch}
@@ -156,5 +146,41 @@ export function Ticker({ list, onPick }: { list?: Asset[]; onPick: (m: string) =
         {row('b')}
       </Animated.View>
     </View>
+  )
+}
+
+// the live dot, as the site's (terminal/hdralert.js): 8px on the logo's top right corner, blinking every 1.4 s while data is coming
+// in, amber once nothing has answered for 3 minutes
+function LiveDot() {
+  const [o] = useState(() => new Animated.Value(1))
+  const [ok, setOk] = useState(true)
+  useEffect(() => {
+    const t = setInterval(() => setOk(liveAge() < 180000), 5000)
+    const a = Animated.loop(
+      Animated.sequence([
+        Animated.timing(o, { toValue: 0.2, duration: 700, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+        Animated.timing(o, { toValue: 1, duration: 700, easing: Easing.inOut(Easing.ease), useNativeDriver: true }),
+      ]),
+    )
+    a.start()
+    return () => {
+      clearInterval(t)
+      a.stop()
+    }
+  }, [o])
+  return (
+    <Animated.View
+      accessibilityLabel={ok ? 'Live data' : 'Data delayed'}
+      style={{
+        position: 'absolute',
+        right: -11,
+        top: -2,
+        width: 8,
+        height: 8,
+        borderRadius: 4,
+        backgroundColor: ok ? '#22c55e' : '#ffd23f',
+        opacity: o,
+      }}
+    />
   )
 }
