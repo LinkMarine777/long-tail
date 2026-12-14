@@ -60,6 +60,7 @@ export function Ic({ n, size = 20, c = '#fff', w = 2 }: P) {
       </G>
     ),
     flip: <Path d="M8 4v16M8 20l-4-4M8 20l4-4M16 20V4M16 4l-4 4M16 4l4 4" {...s} />,
+    check: <Path d="M5 12.5l4.5 4.5L19 7.5" {...s} />,
     plus: <Path d="M12 5v14M5 12h14" {...s} />,
     star: <Path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 17l-5.2 2.6 1-5.8L3.5 9.7l5.9-.9z" {...s} />,
     trophy: <Path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4" {...s} />,

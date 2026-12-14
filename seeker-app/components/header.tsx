@@ -1,8 +1,8 @@
 // The Degen Emulator's top on a phone: ☰, the T7 mark (with its live dot), Search, the brain's blue button and the wallet,
 // then the coins sliding by (the list picked in the coin panel), each one opening in the terminal.
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
-import { Animated, Easing, Pressable, View } from 'react-native'
+import { useEffect, useRef, useState } from 'react'
+import { Animated, Easing, PanResponder, Pressable, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { C } from '@/constants/theme'
 import { BrainMark, Ic, T7Mark } from '@/components/icons'
@@ -95,16 +95,58 @@ export function Ticker({ list, onPick }: { list?: Asset[]; onPick: (m: string) =
   const fallback = useQuery({ queryKey: ['trend', 'stonkfun'], queryFn: () => trending('stonkfun'), enabled: !list })
   const items = (list || fallback.data || []).slice(0, 20)
   const [w, setW] = useState(0)
+  // (12-14, owner: "the scrolling menu bar is not smooth") the slide runs on the native driver, off the JS thread, like the
+  // site's Web Animation (watch.js): 30 px a second, a finger pauses it (and drags it), it carries on 2.5 s after letting go
   const [x] = useState(() => new Animated.Value(0))
+  const cur = useRef(0),
+    resume = useRef<any>(null),
+    drag0 = useRef(0)
+  const run = useRef<() => void>(() => {})
   useEffect(() => {
     if (!w) return
-    x.setValue(0)
-    const a = Animated.loop(
-      Animated.timing(x, { toValue: -w, duration: (w / 30) * 1000, easing: Easing.linear, useNativeDriver: true }),
-    )
-    a.start()
-    return () => a.stop()
+    run.current = () => {
+      const from = ((cur.current % w) - w) % w // in (-w, 0]
+      x.setValue(from)
+      Animated.timing(x, { toValue: -w, duration: ((w + from) / 30) * 1000, easing: Easing.linear, useNativeDriver: true }).start(({ finished }) => {
+        if (finished) {
+          cur.current = 0
+          run.current()
+        }
+      })
+    }
+    run.current()
+    return () => x.stopAnimation()
   }, [w, x])
+  const hold = () => {
+    clearTimeout(resume.current)
+    x.stopAnimation((v) => (cur.current = v))
+  }
+  const later = () => {
+    clearTimeout(resume.current)
+    resume.current = setTimeout(() => run.current(), 2500)
+  }
+  const wRef = useRef(0)
+  // (the handlers only read the refs when a finger moves, never during render)
+  // eslint-disable-next-line react-hooks/refs
+  const [pan] = useState(() =>
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 6 && Math.abs(g.dx) > Math.abs(g.dy),
+      onPanResponderGrant: () => {
+        hold()
+        drag0.current = cur.current
+      },
+      onPanResponderMove: (_, g) => {
+        cur.current = drag0.current + g.dx
+        const W = wRef.current
+        x.setValue(W ? ((cur.current % W) - W) % W : cur.current)
+      },
+      onPanResponderRelease: () => later(),
+      onPanResponderTerminate: () => later(),
+    }),
+  )
+  useEffect(() => {
+    wRef.current = w
+  }, [w])
   if (!items.length) return <View style={{ height: 40, borderBottomWidth: 1, borderBottomColor: C.ln }} />
   const row = (k: string) => (
     <View style={{ flexDirection: 'row' }} onLayout={k === 'a' ? (e) => setW(e.nativeEvent.layout.width) : undefined}>
@@ -114,7 +156,10 @@ export function Ticker({ list, onPick }: { list?: Asset[]; onPick: (m: string) =
           <Pressable
             key={k + a.id}
             onPress={() => onPick(a.id)}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 12 }}
+            accessibilityRole="button"
+            accessibilityLabel={'Open $' + a.symbol}
+            hitSlop={{ top: 6, bottom: 6 }}
+            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 12, height: 40, opacity: pressed ? 0.6 : 1 })}
           >
             <Logo uri={a.icon} size={20} />
             <T w="b" size={13.5}>
@@ -132,21 +177,20 @@ export function Ticker({ list, onPick }: { list?: Asset[]; onPick: (m: string) =
     </View>
   )
   return (
-    <View
-      style={{
-        height: 40,
-        overflow: 'hidden',
-        justifyContent: 'center',
-        borderBottomWidth: 1,
-        borderBottomColor: C.ln,
-        backgroundColor: C.bg,
-      }}
-    >
-      {/* the row is as wide as both copies: on Android a tap on a child outside its parent's box is ignored */}
-      <Animated.View style={{ flexDirection: 'row', position: 'absolute', left: 0, width: w ? w * 2 : undefined, transform: [{ translateX: x }] }}>
-        {row('a')}
-        {row('b')}
-      </Animated.View>
+    <View style={{ height: 40, borderBottomWidth: 1, borderBottomColor: C.ln, backgroundColor: C.bg }}>
+      <View
+        style={{ flex: 1, overflow: 'hidden' }}
+        onTouchStart={hold}
+        onTouchEnd={later}
+        onTouchCancel={later}
+        {...pan.panHandlers}
+      >
+        {/* the row is as wide as both copies: on Android a tap on a child outside its parent's box is ignored */}
+        <Animated.View style={{ flexDirection: 'row', position: 'absolute', left: 0, top: 0, bottom: 0, width: w ? w * 2 : undefined, transform: [{ translateX: x }] }}>
+          {row('a')}
+          {row('b')}
+        </Animated.View>
+      </View>
     </View>
   )
 }
