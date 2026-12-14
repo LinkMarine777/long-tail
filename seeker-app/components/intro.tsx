@@ -2,13 +2,14 @@
 // swiped or tapped through: paper trading, CoinGecko grading, the leverage tools, the four Long Tail tools, then connect the
 // wallet to claim the gecko theme (the server records the wallet: the site can offer the same skin). The menu opens it again.
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { ReactNode, useRef, useState } from 'react'
-import { Modal, NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, View, useWindowDimensions } from 'react-native'
+import { ReactNode, useEffect, useRef, useState } from 'react'
+import { Animated, Easing, Modal, NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, View, useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { C } from '@/constants/theme'
 import { Gecko, Ic, LT_TOOLS, LTLogo, T7Mark } from '@/components/icons'
 import { Btn, Dim, Err, Row, T } from '@/components/ui'
 import { useSession } from '@/features/session'
+import { Rest, Stride, strideOf } from '@/components/motion'
 
 export const INTRO_KEY = 't7intro1'
 // the menu's How it works opens it again (the root layout listens)
@@ -19,10 +20,58 @@ export const onOpenIntro = (f: null | (() => void)) => {
 export const openIntro = () => opener?.()
 export const introSeen = async () => !!(await AsyncStorage.getItem(INTRO_KEY).catch(() => '1'))
 
-function Card({ art, title, body, children }: { art: ReactNode; title: string; body: string; children?: ReactNode }) {
+// the guide (12-14, owner: "use the gecko as the cursor walking around showing you the different things"): when a card comes
+// up, a small gecko walks in from the side to its picture, taps it with its nose, and rests there
+const GW = 40
+function Guide({ on, W }: { on: boolean; W: number }) {
+  const [v] = useState(() => new Animated.Value(0))
+  useEffect(() => {
+    v.stopAnimation()
+    v.setValue(0)
+    if (!on) return
+    const a = Animated.timing(v, { toValue: 1, duration: 1500, easing: Easing.out(Easing.quad), useNativeDriver: false })
+    a.start()
+    return () => a.stop()
+  }, [on, v])
+  const end = W / 2 + 8
+  const x = v.interpolate({ inputRange: [0, 1], outputRange: [-GW - 10, end - GW] })
+  const ring = v.interpolate({ inputRange: [0, 0.97, 1], outputRange: [0, 0, 1] })
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 4, height: GW / 2, opacity: on ? 1 : 0 }}>
+      <Animated.View style={{ position: 'absolute', left: 0, top: 0, transform: [{ translateX: x }] }}>
+        <Animated.View style={{ opacity: v.interpolate({ inputRange: [0, 0.999, 1], outputRange: [1, 1, 0] }) }}>
+          <Stride w={GW} s={strideOf(v, [0, 1], [0, end + 10], GW)} />
+        </Animated.View>
+        <Animated.View style={{ position: 'absolute', opacity: v.interpolate({ inputRange: [0, 0.999, 1], outputRange: [0, 0, 1] }) }}>
+          <Rest w={GW} />
+        </Animated.View>
+      </Animated.View>
+      <Animated.View
+        style={{
+          position: 'absolute',
+          left: end - 12,
+          top: GW / 4 - 12,
+          width: 24,
+          height: 24,
+          borderRadius: 12,
+          borderWidth: 2,
+          borderColor: '#f9d84a',
+          opacity: ring.interpolate({ inputRange: [0, 1], outputRange: [0, 0.9] }),
+          transform: [{ scale: ring.interpolate({ inputRange: [0, 1], outputRange: [1.8, 1] }) }],
+        }}
+      />
+    </View>
+  )
+}
+
+function Card({ art, title, body, children, on = false }: { art: ReactNode; title: string; body: string; children?: ReactNode; on?: boolean }) {
+  const { width: W } = useWindowDimensions()
   return (
     <View style={{ flex: 1, paddingHorizontal: 26, justifyContent: 'center', gap: 16 }}>
-      <View style={{ alignItems: 'center', justifyContent: 'center', minHeight: 150 }}>{art}</View>
+      <View style={{ alignItems: 'center', justifyContent: 'center', minHeight: 170, paddingBottom: 22 }}>
+        {art}
+        <Guide on={on} W={W - 52} />
+      </View>
       <T w="b" size={26} style={{ textAlign: 'center' }}>
         {title}
       </T>
@@ -65,7 +114,10 @@ export function Intro({ open, done }: { open: boolean; done: () => void }) {
     setI(0)
     done()
   }
-  const go = (n: number) => sv.current?.scrollTo({ x: n * W, animated: true })
+  const go = (n: number) => {
+    setI(n)
+    sv.current?.scrollTo({ x: n * W, animated: true })
+  }
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => setI(Math.round(e.nativeEvent.contentOffset.x / W))
   const claim = async () => {
     setBusy(true)
@@ -155,7 +207,7 @@ export function Intro({ open, done }: { open: boolean; done: () => void }) {
         >
           {cards.map((c, n) => (
             <View key={n} style={{ width: W }}>
-              {c}
+              {n === i ? { ...c, props: { ...c.props, on: true } } : c}
             </View>
           ))}
         </ScrollView>

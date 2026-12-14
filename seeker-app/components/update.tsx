@@ -1,6 +1,7 @@
 // The in-app update check: the repo keeps seeker-app/release/latest.json {versionCode, version, url, notes}. A newer versionCode
 // than this build's shows a bar; tapping it downloads the new APK inside the app (progress on the bar) and opens Android's
 // installer on it, which installs over this one (same signing key). Android always asks the person to confirm an install.
+import * as Application from 'expo-application'
 import Constants from 'expo-constants'
 import * as FS from 'expo-file-system/legacy'
 import * as IL from 'expo-intent-launcher'
@@ -10,7 +11,9 @@ import { C } from '@/constants/theme'
 import { T } from '@/components/ui'
 
 const LATEST = 'https://raw.githubusercontent.com/LinkMarine777/long-tail/main/seeker-app/release/latest.json'
-const MINE = Number((Constants.expoConfig as any)?.android?.versionCode || 0)
+// the version Android actually installed (versionCode), never app.json's copy: they drifted once and the banner offered the
+// version already installed, over and over
+const MINE = Number(Application.nativeBuildVersion || (Constants.expoConfig as any)?.android?.versionCode || 0)
 
 export function UpdateBar() {
   const [u, setU] = useState<{ version: string; url: string; notes?: string } | null>(null)

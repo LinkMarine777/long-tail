@@ -33,6 +33,7 @@ export default function RootLayout() {
         <Stack.Screen name="index" />
         <Stack.Screen name="brain" />
         <Stack.Screen name="ranks" />
+        <Stack.Screen name="stocks/[t]" />
       </Stack>
       {intro ? <Splash onDone={() => setIntro(false)} /> : null}
       <Intro

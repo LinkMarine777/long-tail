@@ -6,6 +6,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 import { useQuery } from '@tanstack/react-query'
 import * as Clipboard from 'expo-clipboard'
 import { router, useLocalSearchParams } from 'expo-router'
+import { cryptoOf, stockOf } from '@/utils/assets'
+import { goPage } from '@/utils/nav'
 import { useEffect, useRef, useState } from 'react'
 import {
   Animated,
@@ -71,7 +73,7 @@ export default function Terminal() {
   const ins = useSafeAreaInsets()
   const win = useWindowDimensions()
   const watch = useWatch()
-  const p = useLocalSearchParams<{ m?: string }>()
+  const p = useLocalSearchParams<{ m?: string; buy?: string; t?: string }>()
   const [m, setM] = useState<string>(p.m || SOLM)
   const [tf, setTf] = useState<TFK | 'auto' | 'ALL'>('auto')
   const [cm, setCm] = useState<null | 'tf' | 'fx' | 'heat'>(null)
@@ -83,7 +85,7 @@ export default function Terminal() {
   const [dep, setDep] = useState(true)
   const [t7, setT7] = useState<string[]>(['big', 'real', 'pay'])
   const [dock, setDock] = useState<Dock>('pos')
-  const [buy, setBuy] = useState(false)
+  const [buy, setBuy] = useState(p.buy === '1')
   const [coins, setCoins] = useState<null | 'list' | 'find'>(null)
   const [menu, setMenu] = useState(false)
   const [lk, setLk] = useState<ListK>('trend')
@@ -112,6 +114,11 @@ export default function Terminal() {
 
   // a coin handed over from another page (the brain, Long Tail): follow it
   const [pPrev, setPPrev] = useState(p.m)
+  const [tPrev, setTPrev] = useState(p.t)
+  if (p.t !== tPrev) {
+    setTPrev(p.t)
+    if (p.buy === '1') setBuy(true)
+  }
   if (p.m !== pPrev) {
     setPPrev(p.m)
     if (p.m) setM(p.m)
@@ -349,6 +356,35 @@ export default function Terminal() {
               </View>
             ))}
           </View>
+          {(() => {
+            // the site's #t7verL: a stock token or a wrapped coin links to its every-version page
+            const st = A ? stockOf(A) : null,
+              cr = cryptoOf(A?.symbol)
+            const k = st || cr
+            if (!k) return null
+            return (
+              <Pressable
+                onPress={() => goPage('/stocks/' + k)}
+                style={({ pressed }) => ({
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 8,
+                  paddingHorizontal: 10,
+                  height: 32,
+                  borderRadius: 9,
+                  backgroundColor: pressed ? C.pn3 : C.pn2,
+                })}
+              >
+                <T w="b" size={11} c={C.ac2}>
+                  {st ? 'STOCK' : 'ALL VERSIONS'}
+                </T>
+                <T size={13} style={{ flex: 1 }} numberOfLines={1}>
+                  {st ? 'Every ' + st.toUpperCase() + ' token on Solana, with the real stock' : 'Every version of ' + k.toUpperCase() + ' on Solana, as one'}
+                </T>
+                <T size={16} c={C.dim}>›</T>
+              </Pressable>
+            )
+          })()}
         </View>
 
         {/* the chart */}

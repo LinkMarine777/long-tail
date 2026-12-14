@@ -8,6 +8,8 @@ import { Ic } from '@/components/icons'
 import { Rise } from '@/components/motion'
 import { Activity, CgCredit, Chips, Dim, Logo, Row, Seg, Sheet, T, upDn } from '@/components/ui'
 import { useWatch } from '@/features/watch'
+import { assetGroups } from '@/utils/assets'
+import { goPage } from '@/utils/nav'
 import { Asset, assetsOf, findCoins, launches, majors, trending, vol24 } from '@/utils/api'
 import { ago, pct, px, usd } from '@/utils/fmt'
 
@@ -205,6 +207,40 @@ export function CoinSheet({
         <FlatList
           data={found.data || []}
           keyExtractor={(a) => a.id}
+          ListHeaderComponent={
+            <>
+              {assetGroups(q, found.data || []).map((g) => (
+                <Pressable
+                  key={g.k}
+                  onPress={() => {
+                    close()
+                    goPage('/stocks/' + g.k)
+                  }}
+                  style={({ pressed }) => ({
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 11,
+                    paddingHorizontal: 16,
+                    paddingVertical: 10,
+                    backgroundColor: pressed ? C.pn2 : C.ac + '12',
+                  })}
+                >
+                  <Logo uri={g.icon} size={36} fallback={g.k.toUpperCase()} />
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <T w="b" size={15} numberOfLines={1}>
+                      {g.name}
+                    </T>
+                    <Dim size={12}>{g.n > 1 ? 'All ' + g.n + ' versions on Solana, as one' : 'Every version on Solana, as one'}</Dim>
+                  </View>
+                  <View style={{ borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2, backgroundColor: C.ac + '26' }}>
+                    <T w="b" size={10.5} c={C.ac2}>
+                      {g.cry ? 'ALL VERSIONS' : 'STOCK'}
+                    </T>
+                  </View>
+                </Pressable>
+              ))}
+            </>
+          }
           renderItem={({ item, index }) => (
             <Rise i={index}>
               <CoinRow a={item} onPress={() => go(item.id)} />
