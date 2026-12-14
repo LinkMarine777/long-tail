@@ -1,6 +1,6 @@
 # Demo videos
 
-Screen recordings of the four live web entries on terminal7.xyz, 1280x720, silent with on-screen captions. Our gecko is the guide.
+Screen recordings of the four live web entries on terminal7.xyz, 1280x720, silent. Our gecko is the guide: it walks you through each feature and explains it in its speech bubble.
 
 | Entry | Track | Video |
 |---|---|---|
