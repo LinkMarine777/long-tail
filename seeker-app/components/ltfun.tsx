@@ -196,16 +196,17 @@ export function Radar({ blips, size = 300, onPick }: { blips: Blip[]; size?: num
       let a2 = (Math.atan2(y1 - y0, x1 - x0) * 180) / Math.PI
       while (a2 - ang > 180) a2 -= 360
       while (a2 - ang < -180) a2 += 360
-      // turn on the spot, then run (eased), then stop
-      tt += 140
-      at(x0, y0, a2)
-      ang = a2
-      for (let j = 1; j <= 6; j++) {
-        const q = j / 6,
-          e = q < 0.5 ? 2 * q * q : 1 - (-2 * q + 2) ** 2 / 2
-        tt += (MOVE - 140) / 6
-        at(x0 + (x1 - x0) * e, y0 + (y1 - y0) * e, a2)
+      // set off (eased), turning towards the next launch over the first part of the run, then stop
+      const a0 = ang
+      for (let j = 1; j <= 10; j++) {
+        const q = j / 10,
+          e = q < 0.5 ? 2 * q * q : 1 - (-2 * q + 2) ** 2 / 2,
+          tq = Math.min(1, q / 0.35),
+          te = 1 - (1 - tq) ** 2
+        tt += MOVE / 10
+        at(x0 + (x1 - x0) * e, y0 + (y1 - y0) * e, a0 + (a2 - a0) * te)
       }
+      ang = a2
       tt += STOP
       at(x1, y1, a2)
     }

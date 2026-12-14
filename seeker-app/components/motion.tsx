@@ -47,8 +47,9 @@ export function Light({ h = 2, style }: { h?: number; style?: ViewStyle }) {
   )
 }
 
-// the gecko's two steps, swapped fast while it runs (diagonal legs together); w = its length
-export function Trot({ w = 26, ms = 220 }: { w?: number; ms?: number }) {
+// the gecko running: one stride drawn as 8 frames, shown in turn (a walk, not a slide); w = its length
+const FR = 8
+export function Trot({ w = 26, ms = 300 }: { w?: number; ms?: number }) {
   const [s] = useState(() => new Animated.Value(0))
   useEffect(() => {
     if (still) return
@@ -56,91 +57,80 @@ export function Trot({ w = 26, ms = 220 }: { w?: number; ms?: number }) {
     a.start()
     return () => a.stop()
   }, [s, ms])
-  const A = s.interpolate({ inputRange: [0, 0.5, 0.5001, 1], outputRange: [1, 1, 0, 0] })
-  const B = s.interpolate({ inputRange: [0, 0.5, 0.5001, 1], outputRange: [0, 0, 1, 1] })
+  return <Stride w={w} s={s} />
+}
+// the stride's frames for a value running 0 -> 1 (one stride) that something else drives
+export function Stride({ w, s }: { w: number; s: Animated.Value }) {
   return (
     <View style={{ width: w, height: w / 2 }}>
-      <Animated.View style={{ position: 'absolute', opacity: A }}>
-        <Gecko w={w} pose="a" />
-      </Animated.View>
-      <Animated.View style={{ position: 'absolute', opacity: B }}>
-        <Gecko w={w} pose="b" />
-      </Animated.View>
+      {Array.from({ length: FR }, (_, i) => {
+        const a0 = i / FR,
+          a1 = (i + 1) / FR
+        // frame i shows while the stride is between a0 and a1
+        const ins = i === 0 ? [0, a1, a1 + 1e-4, 1] : i === FR - 1 ? [0, a0, a0 + 1e-4, 1] : [0, a0, a0 + 1e-4, a1, a1 + 1e-4, 1]
+        const out = i === 0 ? [1, 1, 0, 0] : i === FR - 1 ? [0, 0, 1, 1] : [0, 0, 1, 1, 0, 0]
+        const op = still ? (i === 0 ? 1 : 0) : s.interpolate({ inputRange: ins, outputRange: out })
+        return (
+          <Animated.View key={i} style={{ position: 'absolute', opacity: op as any }}>
+            <Gecko w={w} ph={i / FR} />
+          </Animated.View>
+        )
+      })}
     </View>
   )
 }
 
-// the loader: the small gecko scurrying along a line, the light trailing behind it, then back the other way
-export function GeckoRun({ style, gw = 26 }: { style?: ViewStyle; gw?: number }) {
+// the light's gradient, its brightest end (the gecko's tail colour) at x2
+function Trail({ w, h, id }: { w: number; h: number; id: string }) {
+  const L = C.art.light
+  return (
+    <Svg width={w} height={h}>
+      <Defs>
+        <LinearGradient id={id} x1="0" y1="0" x2="1" y2="0">
+          {[
+            <Stop key="z" offset="0" stopColor={L[0]} stopOpacity={0} />,
+            ...L.map((c, i) => <Stop key={c} offset={String(0.2 + (i / (L.length - 1)) * 0.8)} stopColor={c} />),
+          ]}
+        </LinearGradient>
+      </Defs>
+      <Rect x={0} y={0} width={w} height={h} rx={h / 2} fill={`url(#${id})`} />
+    </Svg>
+  )
+}
+
+// the loader: the small gecko running across, its yellow tail flowing into the light behind it; out one side, in the
+// other, over and over (no turning back, so nothing jumps)
+export function GeckoRun({ style, gw = 28 }: { style?: ViewStyle; gw?: number }) {
   const [w, setW] = useState(0)
   const [t] = useState(() => new Animated.Value(0))
   useEffect(() => {
     if (still || !w) return
-    const a = Animated.loop(Animated.timing(t, { toValue: 1, duration: 3300, easing: Easing.linear, useNativeDriver: true }))
+    const a = Animated.loop(Animated.timing(t, { toValue: 1, duration: 2200, easing: Easing.linear, useNativeDriver: true }))
     a.start()
     return () => a.stop()
   }, [w, t])
-  const run = Math.max(0, w - gw)
-  const seg = Math.max(50, w * 0.4)
-  // there (0 -> 0.45), a short stop, back (0.5 -> 0.95), a short stop; eased in and out each way
-  const ins: number[] = [],
-    xs: number[] = []
-  const N = 12
-  for (let i = 0; i <= N; i++) {
-    const k = i / N,
-      e = k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2
-    ins.push(0.45 * k)
-    xs.push(run * e)
-  }
-  for (let i = 0; i <= N; i++) {
-    const k = i / N,
-      e = k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2
-    ins.push(0.5 + 0.45 * k)
-    xs.push(run * (1 - e))
-  }
-  ins.push(1)
-  xs.push(0)
-  const gx = t.interpolate({ inputRange: ins, outputRange: xs })
-  // it faces the way it runs (turning in each stop)
-  const dir = t.interpolate({ inputRange: [0, 0.47, 0.4701, 0.97, 0.9701, 1], outputRange: [1, 1, -1, -1, 1, 1] })
-  const off = t.interpolate({ inputRange: [0, 0.47, 0.4701, 0.97, 0.9701, 1], outputRange: [-seg, -seg, 0, 0, -seg, -seg] })
-  // the light shows while it runs, fading in the stops
-  const lit = t.interpolate({ inputRange: [0, 0.05, 0.42, 0.5, 0.55, 0.92, 1], outputRange: [0.2, 1, 1, 0.2, 1, 1, 0.2] })
+  const seg = Math.max(60, w * 0.42)
+  const H = gw / 2
+  // the gecko's tail tip runs from off the left edge to off the right; the trail ends right at it
+  const tip = t.interpolate({ inputRange: [0, 1], outputRange: [-gw, w + seg] })
   return (
     <View
       accessibilityLabel="Loading"
       onLayout={(e) => setW(e.nativeEvent.layout.width)}
-      style={[{ height: gw / 2 + 6, justifyContent: 'flex-end', marginVertical: 18, marginHorizontal: 30 }, style]}
+      style={[{ height: H, marginVertical: 18, marginHorizontal: 30, overflow: 'hidden' }, style]}
     >
-      <View style={{ height: 2, borderRadius: 2, backgroundColor: C.pn3, overflow: 'hidden' }}>
-        {w > 0 && !still && (
-          <Animated.View
-            style={{
-              position: 'absolute',
-              width: seg,
-              height: 2,
-              opacity: lit,
-              transform: [{ translateX: Animated.add(Animated.add(gx, gw / 2), off) }, { scaleX: dir }],
-            }}
-          >
-            <Svg width={seg} height={2}>
-              <Defs>
-                <LinearGradient id="gr" x1="0" y1="0" x2="1" y2="0">
-                  {[
-                    <Stop key="z" offset="0" stopColor={C.art.light[0]} stopOpacity={0} />,
-                    ...C.art.light.map((c, i) => <Stop key={c} offset={String(0.15 + (i / (C.art.light.length - 1)) * 0.85)} stopColor={c} />),
-                  ]}
-                </LinearGradient>
-              </Defs>
-              <Rect x={0} y={0} width={seg} height={2} fill="url(#gr)" />
-            </Svg>
-          </Animated.View>
-        )}
-      </View>
+      <View style={{ position: 'absolute', left: 0, right: 0, top: H / 2 - 1, height: 2, borderRadius: 2, backgroundColor: C.pn3 }} />
       {w > 0 && (
-        <Animated.View style={{ position: 'absolute', left: 0, bottom: 3, transform: [{ translateX: still ? run / 2 : gx }, { scaleX: still ? 1 : dir }] }}>
-          <Trot w={gw} />
-        </Animated.View>
+        <>
+          {!still && (
+            <Animated.View style={{ position: 'absolute', left: 0, top: H / 2 - 1.5, transform: [{ translateX: Animated.add(tip, -seg + 1) }] }}>
+              <Trail w={seg} h={3} id="grt" />
+            </Animated.View>
+          )}
+          <Animated.View style={{ position: 'absolute', left: 0, top: 0, transform: [{ translateX: still ? (w - gw) / 2 : tip }] }}>
+            <Trot w={gw} />
+          </Animated.View>
+        </>
       )}
     </View>
   )
@@ -203,7 +193,8 @@ export function Halo({ on, children, r = 16 }: { on: boolean; children: ReactNod
   // the gecko rides just ahead of the light's head; its place sampled round the outline (split where it wraps)
   const gk = useMemo(() => {
     if (!per) return null
-    const lead = tail + head + 4
+    // the gecko's centre, half its length (11) past the head: its tail tip touches the light
+    const lead = tail + head + 10
     const ins: number[] = [],
       xs: number[] = [],
       ys: number[] = [],
@@ -240,8 +231,8 @@ export function Halo({ on, children, r = 16 }: { on: boolean; children: ReactNod
           {Array.from({ length: PIECES }, (_, i) => {
             // piece 0 is the far end of the tail, the last the head (in front, the way it runs)
             const f = (i + 1) / PIECES,
-              len = i === PIECES - 1 ? head : tail / PIECES + 2
-            const start = i === PIECES - 1 ? tail : tail * f - tail / PIECES
+              len = i === PIECES - 1 ? head + tail / PIECES + 1 : tail / PIECES + 2
+            const start = (tail * i) / PIECES
             return (
               <ARect
                 key={i}

@@ -104,16 +104,35 @@ export function BrainMark({ size = 22, c, mono }: { size?: number; c?: string; m
 // the T7 mark: blue T7 with the amber bar under the 7
 // Our own gecko (top-down, heading right; viewBox 0 0 40 20), for the Long Tail edition. Not CoinGecko's mascot: an
 // original drawing in its colours. pose 'a' / 'b' = the two steps of its run (diagonal legs together).
-export function GeckoParts({ pose = 'a', c = C.art.gecko, tail = C.art.tail }: { pose?: 'a' | 'b'; c?: string; tail?: string }) {
+export function GeckoParts({
+  pose = 'a',
+  ph,
+  c = C.art.gecko,
+  tail = C.art.tail,
+}: {
+  pose?: 'a' | 'b'
+  ph?: number // 0..1 through one stride (a running gecko); without it, pose 'a' / 'b'
+  c?: string
+  tail?: string
+}) {
   // our own gecko, seen from above, pointing right in a 40 x 20 box: flat and chunky, big round cartoon eyes,
   // CoinGecko's green with the yellow as its tail (their colours only, never their mascot or logo)
-  const A = pose === 'a'
-  const legs: [number, number, number, number][] = A
-    ? [[26.5, 7.6, 30.4, 3.2], [26.5, 12.4, 23.6, 17], [18.5, 7.8, 15.6, 3.4], [18.5, 12.2, 21.8, 16.8]]
-    : [[26.5, 7.6, 23.6, 3], [26.5, 12.4, 30.4, 16.8], [18.5, 7.8, 21.8, 3.2], [18.5, 12.2, 15.6, 16.6]]
+  // its walk: diagonal legs swing together (front-top with back-bottom), the body wiggles a little and the tail sways
+  const sw = Math.sin(2 * Math.PI * (ph ?? (pose === 'a' ? 0.25 : 0.75)))
+  const L = 3.2 * sw
+  const legs: [number, number, number, number][] = [
+    [26.5, 7.6, 28.6 + L, 3.2 + Math.max(0, -sw) * 0.8],
+    [26.5, 12.4, 28.6 - L, 16.8 - Math.max(0, sw) * 0.8],
+    [18.5, 7.8, 17.4 - L, 3.4 + Math.max(0, sw) * 0.8],
+    [18.5, 12.2, 17.4 + L, 16.6 - Math.max(0, -sw) * 0.8],
+  ]
+  const body = (3.5 * sw).toFixed(2),
+    wag = (-9 * sw).toFixed(2)
   return (
-    <G>
-      <Path d="M0.6 10C5 9.6 10 8.9 16 7.8L16 12.2C10 11.1 5 10.4 0.6 10Z" fill={tail} />
+    <G transform={`rotate(${body} 22 10)`}>
+      <G transform={`rotate(${wag} 16 10)`}>
+        <Path d="M0.6 10C5 9.6 10 8.9 16 7.8L16 12.2C10 11.1 5 10.4 0.6 10Z" fill={tail} />
+      </G>
       {legs.map(([x0, y0, x1, y1], i) => (
         <G key={i}>
           <Path d={`M${x0} ${y0}L${x1} ${y1}`} stroke={c} strokeWidth={2.4} strokeLinecap="round" />
@@ -130,10 +149,10 @@ export function GeckoParts({ pose = 'a', c = C.art.gecko, tail = C.art.tail }: {
   )
 }
 
-export function Gecko({ w = 80, pose = 'a' }: { w?: number; pose?: 'a' | 'b' }) {
+export function Gecko({ w = 80, pose = 'a', ph }: { w?: number; pose?: 'a' | 'b'; ph?: number }) {
   return (
     <Svg width={w} height={w / 2} viewBox="0 0 40 20">
-      <GeckoParts pose={pose} />
+      <GeckoParts pose={pose} ph={ph} />
     </Svg>
   )
 }

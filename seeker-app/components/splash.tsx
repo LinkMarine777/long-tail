@@ -9,7 +9,8 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { AccessibilityInfo, Animated, Easing, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { Gecko, T7Mark } from '@/components/icons'
+import { T7Mark } from '@/components/icons'
+import { Stride } from '@/components/motion'
 import { C, SKIN, SKINS } from '@/constants/theme'
 
 // the launch screen's colour (app.json's splash backgroundColor: the skin's dark page)
@@ -74,7 +75,7 @@ function curve(P0: Pt, P1: Pt, P2: Pt, P3: Pt, level0: boolean): Path {
 }
 
 // one run of the gecko along a path, with its streaming tail; s0 -> s1 its size from start to end
-function Runner({ v, path, s0, s1, show, a, b }: { v: Animated.Value; path: Path; s0: number; s1: number; show: any; a: any; b: any }) {
+function Runner({ v, path, s0, s1, show, step }: { v: Animated.Value; path: Path; s0: number; s1: number; show: any; step: Animated.Value }) {
   const at = (lag: number, arr: any[]) =>
     v.interpolate({ inputRange: path.ts.map((t) => t + lag), outputRange: arr, extrapolate: 'clamp' })
   // the tail shows only while it runs
@@ -119,12 +120,7 @@ function Runner({ v, path, s0, s1, show, a, b }: { v: Animated.Value; path: Path
           transform: [{ translateX: at(0, path.xs) }, { translateY: at(0, path.ys) }, { rotate: at(0, path.rs) }, { scale: sc }],
         }}
       >
-        <Animated.View style={[StyleSheet.absoluteFill, { opacity: a }]}>
-          <Gecko w={GW} pose="a" />
-        </Animated.View>
-        <Animated.View style={[StyleSheet.absoluteFill, { opacity: b }]}>
-          <Gecko w={GW} pose="b" />
-        </Animated.View>
+        <Stride w={GW} s={step} />
       </Animated.View>
     </>
   )
@@ -185,7 +181,7 @@ export function Splash({ onDone }: { onDone: () => void }) {
   useEffect(() => {
     let live = true
     setHM(0)
-    const legs = Animated.loop(Animated.timing(step, { toValue: 1, duration: 140, easing: Easing.linear, useNativeDriver: true }))
+    const legs = Animated.loop(Animated.timing(step, { toValue: 1, duration: 260, easing: Easing.linear, useNativeDriver: true }))
     const finish = () => {
       setHM(2)
       if (live) onDone()
@@ -239,8 +235,6 @@ export function Splash({ onDone }: { onDone: () => void }) {
     run2.interpolate({ inputRange: [0, 0.001, 1], outputRange: [0, 1, 1] }),
     land.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
   )
-  const a = step.interpolate({ inputRange: [0, 0.5, 0.501, 1], outputRange: [1, 1, 0, 0] })
-  const b = step.interpolate({ inputRange: [0, 0.5, 0.501, 1], outputRange: [0, 0, 1, 1] })
 
   return (
     <View style={[StyleSheet.absoluteFill, { zIndex: 100 }]} pointerEvents={open ? 'none' : 'box-none'}>
@@ -260,8 +254,8 @@ export function Splash({ onDone }: { onDone: () => void }) {
           {/* the letters are on screen from the first frame: the phone's launch screen shows them at this size and place */}
           <T7Mark h={MH} gecko={false} />
         </Animated.View>
-        <Runner v={run1} path={p1} s0={1} s1={gsC} show={show1} a={a} b={b} />
-        <Runner v={run2} path={p2} s0={gsC} s1={gsH} show={show2} a={a} b={b} />
+        <Runner v={run1} path={p1} s0={1} s1={gsC} show={show1} step={step} />
+        <Runner v={run2} path={p2} s0={gsC} s1={gsH} show={show2} step={step} />
       </Pressable>
     </View>
   )
