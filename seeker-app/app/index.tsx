@@ -503,6 +503,7 @@ export default function Terminal() {
               depthOn={dep}
               marks={mk.data}
               t7={t7}
+              id={m}
             />
           </View>
           <Row
@@ -674,6 +675,7 @@ export default function Terminal() {
               depthOn={dep}
               marks={mk.data}
               t7={t7}
+              id={m}
             />
           </View>
         </View>
