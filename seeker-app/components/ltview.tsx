@@ -256,6 +256,8 @@ const verdict = (p: number) =>
 
 const ageTxt = (d?: number | null) => (d == null ? '' : d < 1 ? Math.max(1, Math.round(d * 24)) + 'h old' : Math.round(d) + 'd old')
 // the study follows launches for 30 days: a coin older than its last checkpoint has already outlived every one of them
+// a checkpoint: under a day in hours (the 1-hour check is 1/24 of a day), else the day
+const ckAt = (d: number) => (d < 1 ? 'at ' + Math.max(1, Math.round(d * 24)) + ' h' : 'on day ' + Math.round(d))
 const STUDY_D = 30
 
 function Survive() {
@@ -347,7 +349,7 @@ function Survive() {
               </View>
             ) : o ? (
               <>
-                <TailGauge key={c.m} p={o.p} label={'still alive on day ' + o.d} />
+                <TailGauge key={c.m} p={o.p} label={'still alive ' + ckAt(o.d)} />
                 {v && (
                   <Pop delay={700} style={{ alignSelf: 'center' }}>
                     <View style={{ paddingHorizontal: 14, paddingVertical: 6, borderRadius: 14, backgroundColor: C.pn2, borderWidth: 1, borderColor: v[1] }}>
@@ -449,7 +451,7 @@ function Survive() {
                   )}
                 </View>
                 <Dim size={10.5} numberOfLines={1}>
-                  {past ? 'past the study' : oc ? 'alive on day ' + oc.d : ' '}
+                  {past ? 'past the study' : oc ? 'alive ' + ckAt(oc.d) : ' '}
                 </Dim>
                 <Dim size={10.5} numberOfLines={1}>
                   {ageTxt(age)}

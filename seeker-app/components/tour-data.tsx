@@ -5,15 +5,16 @@ import { useQuery } from '@tanstack/react-query'
 import { createContext, useContext } from 'react'
 import { View } from 'react-native'
 import { Logo } from '@/components/ui'
-import { Asset, assetsOf, candles, derivs, Derivs, findCoins, trending } from '@/utils/api'
+import { Asset, assetsOf, candles, derivs, Derivs, findCoins, req, trending } from '@/utils/api'
 
 export const SOLM = 'So11111111111111111111111111111111111111112'
 export const JUPM = 'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN'
-export type TData = { c: Record<string, Asset>; nv: Asset[]; list: Asset[]; sol?: Derivs; line: number[] }
+// mx: the header step's coin ($MASK) from the bot's board: its pair [symbol, price, 24h change] and what it paid holders in 24 h
+export type TData = { c: Record<string, Asset>; nv: Asset[]; list: Asset[]; sol?: Derivs; line: number[]; mline?: number[]; mx?: { q?: [string, number, number?]; paid24?: number } }
 export const TD = createContext<TData>({ c: {}, nv: [], list: [], line: [] })
 export const useTD = () => useContext(TD)
 
-const STONK = ['SI', 'STONK', 'ZCAT', 'ANT']
+const STONK = ['SI', 'STONK', 'ZCAT', 'ANT', 'MASK']
 async function load(): Promise<TData> {
   const [majors, list, nvda, sol, cs] = await Promise.all([
     assetsOf([SOLM, JUPM]).catch(() => [] as Asset[]),
@@ -38,7 +39,24 @@ async function load(): Promise<TData> {
   for (const a of nv) c[a.symbol.toUpperCase()] = c[a.symbol.toUpperCase()] || a
   // SOL's last 24 hours, 15-minute closes (the read step's chart)
   const line = cs.slice(-96).map((k) => k[4]).filter((x) => x > 0)
-  return { c, nv, list: list.slice(0, 12), sol, line }
+  // the header step: $MASK's last 24 hours, its pair and its payouts from the bot's board
+  const mask = c.MASK
+  const [mc, bd] = await Promise.all([
+    mask ? candles(mask.id, '15m').catch(() => []) : Promise.resolve([]),
+    req<any>('/data/terminal/board-t7.json').catch(() => null),
+  ])
+  const mline = mc.slice(-96).map((k) => k[4]).filter((x) => x > 0)
+  let mx: TData['mx']
+  const b = mask && bd && bd.tokens && bd.tokens[mask.id]
+  if (b) {
+    mx = { paid24: typeof b.paid24 === 'number' ? b.paid24 : undefined }
+    if (b.quoteMint) {
+      const p = await req<any>('/jup/price/v3?ids=' + b.quoteMint).catch(() => null)
+      const v = p && p[b.quoteMint]
+      if (v && v.usdPrice) mx.q = [b.quote || '?', v.usdPrice, v.priceChange24h]
+    }
+  }
+  return { c, nv, list: list.slice(0, 12), sol, line, mline, mx }
 }
 export function useTourData(on: boolean): TData {
   const q = useQuery({ queryKey: ['tour-data'], queryFn: load, enabled: on, staleTime: 120000 })
