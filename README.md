@@ -8,7 +8,7 @@ Entries to the CoinGecko x Superteam **Long Tail** hackathon, one folder each. E
 | Trading & Financial Markets | [execution-quality](execution-quality/) | [terminal7.xyz/execution](https://terminal7.xyz/execution/) |
 | AI Agents | [launch-scout](launch-scout/) | [terminal7.xyz/scout](https://terminal7.xyz/scout/) |
 | Consumer Apps | [will-it-survive](will-it-survive/) | [terminal7.xyz/survive](https://terminal7.xyz/survive/) |
-| Seeker Mobile | [seeker-app](seeker-app/) (Degen terminal for Android, Mobile Wallet Adapter) | [APK](https://github.com/LinkMarine777/long-tail/raw/main/seeker-app/release/terminal7-seeker-1.4.0.apk) |
+| Seeker Mobile | [seeker-app](seeker-app/) (Degen terminal for Android, Mobile Wallet Adapter) | [APK](https://github.com/LinkMarine777/long-tail/raw/main/seeker-app/release/terminal7-seeker-1.4.1.apk) |
 
 Plus [long-tail-bot](long-tail-bot/) ([terminal7.xyz/ltbot](https://terminal7.xyz/ltbot/)): the four web apps working together in one practice wallet.
 

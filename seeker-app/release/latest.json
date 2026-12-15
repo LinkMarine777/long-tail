@@ -1,6 +1,6 @@
 {
-  "versionCode": 14,
-  "version": "1.4.0",
-  "url": "https://github.com/LinkMarine777/long-tail/raw/e444d04ca6557bb405573eef932db644b4dfeff3/seeker-app/release/terminal7-seeker-1.4.0.apk",
-  "notes": "The intro now looks the way it was approved: each step shows the app in a card with the words under it, and Back / Next at the bottom. New in the menu: Upgrade to the full Terminal 7, which installs beside this app."
+  "versionCode": 15,
+  "version": "1.4.1",
+  "url": "https://github.com/LinkMarine777/long-tail/raw/3a6b67aa964cd6e8c266377253f3f4667e540928/seeker-app/release/terminal7-seeker-1.4.1.apk",
+  "notes": "The intro is now the approved one: the gecko walks you through six steps, from finding a coin to paper trading, Will it survive? and Swap X-Ray. Will it survive? now shows early checkpoints in hours."
 }
