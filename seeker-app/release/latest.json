@@ -1,6 +1,6 @@
 {
-  "versionCode": 16,
-  "version": "1.4.2",
-  "url": "https://github.com/LinkMarine777/long-tail/raw/b41b80f218318052af6160634ac282e18a8f1d74/seeker-app/release/terminal7-seeker-1.4.2.apk",
-  "notes": "Paper leverage on every coin: coins with no perp market go up to 3x once they have traded a week with real volume (else it says why). Safer updates: the download is checked before installing. Lendr's USDC offers in LEND, cleaner search."
+  "versionCode": 17,
+  "version": "1.4.3",
+  "url": "https://github.com/LinkMarine777/long-tail/raw/62fa5a8afc2c2d229e981c8b43bfb615c862a18b/seeker-app/release/terminal7-seeker-1.4.3.apk",
+  "notes": "Upgrade to the full Terminal 7 (menu) now installs 2.0 over this app instead of beside it. Your paper wallet stays."
 }
