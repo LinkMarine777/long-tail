@@ -1,6 +1,6 @@
 {
-  "versionCode": 13,
-  "version": "1.3.9",
-  "url": "https://github.com/LinkMarine777/long-tail/raw/70dd97f6da88f9fb7ce3b85216ac153502ee2da6/seeker-app/release/terminal7-seeker-1.3.9.apk",
-  "notes": "A new, calmer intro: seven steps with the gecko as your guide, and little geckos running the brain's links."
+  "versionCode": 14,
+  "version": "1.4.0",
+  "url": "https://github.com/LinkMarine777/long-tail/raw/e444d04ca6557bb405573eef932db644b4dfeff3/seeker-app/release/terminal7-seeker-1.4.0.apk",
+  "notes": "The intro now looks the way it was approved: each step shows the app in a card with the words under it, and Back / Next at the bottom. New in the menu: Upgrade to the full Terminal 7, which installs beside this app."
 }
