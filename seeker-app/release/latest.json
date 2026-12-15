@@ -1,6 +1,6 @@
 {
-  "versionCode": 15,
-  "version": "1.4.1",
-  "url": "https://github.com/LinkMarine777/long-tail/raw/3a6b67aa964cd6e8c266377253f3f4667e540928/seeker-app/release/terminal7-seeker-1.4.1.apk",
-  "notes": "The intro is now the approved one: the gecko walks you through six steps, from finding a coin to paper trading, Will it survive? and Swap X-Ray. Will it survive? now shows early checkpoints in hours."
+  "versionCode": 16,
+  "version": "1.4.2",
+  "url": "https://github.com/LinkMarine777/long-tail/raw/b41b80f218318052af6160634ac282e18a8f1d74/seeker-app/release/terminal7-seeker-1.4.2.apk",
+  "notes": "Paper leverage on every coin: coins with no perp market go up to 3x once they have traded a week with real volume (else it says why). Safer updates: the download is checked before installing. Lendr's USDC offers in LEND, cleaner search."
 }

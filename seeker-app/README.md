@@ -7,7 +7,7 @@ A native Android app for the **Seeker Mobile Apps** track of the CoinGecko x Sup
 Mobile's official CLI (`npx solana-mobile@latest create`, template `expo-web3js-minimal`), built in React Native / Expo. Every screen is
 native: no web views, no wrapped site, no PWA.
 
-> **Download the APK: [terminal7-seeker-1.4.1.apk](https://github.com/LinkMarine777/long-tail/raw/main/seeker-app/release/terminal7-seeker-1.4.1.apk)**
+> **Download the APK: [terminal7-seeker-1.4.2.apk](https://github.com/LinkMarine777/long-tail/raw/main/seeker-app/release/terminal7-seeker-1.4.2.apk)**
 > (Android; any phone with an MWA wallet, or the emulator with Solana Mobile's Fake Wallet). Installed already? The app offers each new
 > version itself, downloads it and opens Android's installer (see *Updates*).
 
