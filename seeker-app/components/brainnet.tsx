@@ -52,7 +52,12 @@ function Comet({ s, done }: { s: Shot; done: (id: number) => void }) {
     doneR.current = done
   }, [done])
   useEffect(() => {
-    const a = Animated.timing(v, { toValue: 1, duration: 1500, easing: Easing.inOut(Easing.quad), useNativeDriver: true })
+    const a = Animated.timing(v, {
+      toValue: 1,
+      duration: 1500,
+      easing: Easing.inOut(Easing.quad),
+      useNativeDriver: true,
+    })
     a.start(({ finished }) => finished && doneR.current(s.id))
     return () => a.stop()
   }, [v, s.id])
@@ -74,7 +79,8 @@ function Comet({ s, done }: { s: Shot; done: (id: number) => void }) {
   }, [s.pts])
   const legs = useMemo(() => {
     const d = [0]
-    for (let i = 1; i < s.pts.length; i++) d.push(d[i - 1] + Math.hypot(s.pts[i].x - s.pts[i - 1].x, s.pts[i].y - s.pts[i - 1].y))
+    for (let i = 1; i < s.pts.length; i++)
+      d.push(d[i - 1] + Math.hypot(s.pts[i].x - s.pts[i - 1].x, s.pts[i].y - s.pts[i - 1].y))
     return strideOf(v, inR, d, 30)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [v, s.pts])
@@ -426,10 +432,10 @@ export function BrainNet({ w }: { w: number }) {
               </View>
               <T
                 w="b"
-                size={9.5}
+                size={(sym[m] || '').length > 8 ? 7.5 : (sym[m] || '').length > 6 ? 8.5 : 9.5}
                 c={g ? C.ink : C.dim}
                 numberOfLines={1}
-                style={{ width: 64, textAlign: 'center', marginTop: 2 }}
+                style={{ position: 'absolute', top: L + 2, left: (L - 76) / 2, width: 76, maxWidth: 76, textAlign: 'center' }}
               >
                 ${sym[m] || ''}
               </T>

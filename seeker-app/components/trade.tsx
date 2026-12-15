@@ -26,7 +26,22 @@ import {
   upDn,
 } from '@/components/ui'
 import { useSession } from '@/features/session'
-import { asset, Asset, liqPrice, ltBot, paperMe, Pos2, simBot, simClose, simGrid, simLp, simOrder, simTrade, strats } from '@/utils/api'
+import {
+  asset,
+  Asset,
+  liqPrice,
+  ltBot,
+  paperMe,
+  Pos2,
+  simBot,
+  simClose,
+  simGrid,
+  simLp,
+  simLev,
+  simOrder,
+  simTrade,
+  strats,
+} from '@/utils/api'
 import { pct, px, sol, usd } from '@/utils/fmt'
 
 export const SOLM = 'So11111111111111111111111111111111111111112'
@@ -152,12 +167,12 @@ export function TradeSheet({
       if (!(v > 0)) throw new Error('Enter an amount of SOL')
       const s2 = mode === 'mkt' ? 'buy' : side > 0 ? 'long' : 'short'
       if (limOn && !at) throw new Error('Enter the limit price')
-      if (at) return simOrder({ m: tm, sol: v, side: s2, at, lev: mode === 'lev' ? lev : undefined })
+      if (at) return simOrder({ m: tm, sol: v, side: s2, at, lev: mode === 'lev' ? levE : undefined })
       return simTrade({
         m: tm,
         sol: v,
         side: s2,
-        lev: mode === 'lev' ? lev : undefined,
+        lev: mode === 'lev' ? levE : undefined,
         tp: tpOn ? n(tp) : null,
         sl: tpOn ? n(sl) : null,
       })
@@ -165,10 +180,19 @@ export function TradeSheet({
     onSuccess: (r) => r && set(r),
   })
   const v = Number(amt) || 0
-  // the most leverage on a position this size (the bot's rule: 50x / 20x / 10x as it grows)
-  const maxLev = v * solUsd > 50000 ? 10 : v * solUsd > 10000 ? 20 : 50
+  // (12-15) the coin's cap from the bot (/sim/lev): a perp coin 50x / 20x / 10x by market cap, a coin with no perp market up to 3x when it
+  // qualifies (7 days, $100K volume, $50K liquidity, 500 trades, not flagged), else spot only with the reason
+  const levQ = useQuery({
+    queryKey: ['simlev', tm],
+    queryFn: () => simLev(tm),
+    enabled: open && mode === 'lev' && !!tm,
+    staleTime: 300000,
+  })
+  const lr = levQ.data
+  const maxLev = lr ? Math.max(1, lr.max) : 10
+  const levE = Math.min(lev, maxLev)
   const getQty = price && solUsd ? (v * solUsd * 0.995) / price : null
-  const liq = mode === 'lev' && price ? liqPrice(side, (limOn && n(lim)) || price, lev) : null
+  const liq = mode === 'lev' && price ? liqPrice(side, (limOn && n(lim)) || price, levE) : null
   const label = !session
     ? 'Sign in free for 100 paper SOL'
     : sell
@@ -177,7 +201,7 @@ export function TradeSheet({
         ? 'Place limit ' + (mode === 'mkt' ? 'buy' : side > 0 ? 'long' : 'short')
         : mode === 'mkt'
           ? 'Buy $' + sym
-          : (side > 0 ? 'Long ' : 'Short ') + lev + 'x $' + sym
+          : (side > 0 ? 'Long ' : 'Short ') + levE + 'x $' + sym
   const amtChips = (
     <Row gap={8} style={{ flexWrap: 'wrap' }}>
       {['0.5', '1', '5'].map((x) => (
@@ -253,12 +277,17 @@ export function TradeSheet({
           <Bots close={close} />
         ) : mode === 'rng' ? (
           <Range m={m} a={a} free={free} />
-        ) : mode === 'lev' && !perp ? (
+        ) : mode === 'lev' && lr && !lr.ok ? (
           <Panel>
-            <H>No perp market</H>
+            <H>Spot only</H>
             <Dim>
-              No perp exchange lists ${sym}, so there’s no leverage on it. Trade it on Market, or open SOL, BTC, ETH or
-              a big coin to go long or short.
+              {((w) => (w ? w[0].toUpperCase() + w.slice(1) : 'No leverage on this coin.'))(
+                (lr.why || '').replace(/^Spot only: /, ''),
+              )}
+            </Dim>
+            <Dim size={12.5}>
+              Coins with no perp market get paper leverage up to {lr.rule?.max || 3}x once they have traded a week with
+              real volume. Buy it under Market.
             </Dim>
           </Panel>
         ) : (
@@ -387,20 +416,25 @@ export function TradeSheet({
                 label="Leverage"
                 right={
                   <T w="b" size={15} c={side > 0 ? C.gn : C.rd}>
-                    {lev}x {side > 0 ? 'long' : 'short'}
+                    {levE}x {side > 0 ? 'long' : 'short'}
                   </T>
                 }
               >
                 <Slider min={1} max={maxLev} v={Math.min(lev, maxLev)} set={setLev} color={side > 0 ? C.gn : C.rd} />
                 <Row style={{ justifyContent: 'space-between' }}>
-                  {[1, Math.round(maxLev / 4), Math.round(maxLev / 2), maxLev].map((x) => (
-                    <Pressable key={x} onPress={() => setLev(x)} hitSlop={6}>
-                      <Dim size={12}>{x}x</Dim>
-                    </Pressable>
-                  ))}
+                  {[...new Set([1, Math.round(maxLev / 4), Math.round(maxLev / 2), maxLev])]
+                    .filter((x) => x >= 1)
+                    .map((x) => (
+                      <Pressable key={x} onPress={() => setLev(x)} hitSlop={6}>
+                        <Dim size={12}>{x}x</Dim>
+                      </Pressable>
+                    ))}
                 </Row>
+                {lr && !lr.perp && (
+                  <Dim size={12}>No perp market: paper leverage up to {maxLev}x on Jupiter’s price</Dim>
+                )}
                 <Dim size={13}>
-                  Position size {sol(v * lev, 2)} ≈ {usd(v * lev * solUsd)}
+                  Position size {sol(v * levE, 2)} ≈ {usd(v * levE * solUsd)}
                 </Dim>
               </Box>
             ) : null}
@@ -650,8 +684,8 @@ function Range({ m, a, free }: { m: string; a?: Asset | null; free?: number }) {
       {k === 'lp' ? (
         <>
           <Dim size={13.5} style={{ lineHeight: 19 }}>
-            Pair it with SOL in a pool and earn a share of its trading fees. You lose against holding when the price runs away from where
-            you started.
+            Pair it with SOL in a pool and earn a share of its trading fees. You lose against holding when the price
+            runs away from where you started.
           </Dim>
           <Dim size={12.5}>Price range</Dim>
           <Row gap={8}>
@@ -672,7 +706,8 @@ function Range({ m, a, free }: { m: string; a?: Asset | null; free?: number }) {
       ) : (
         <>
           <Dim size={13.5} style={{ lineHeight: 19 }}>
-            Buys at each level as the price falls through it and sells one level up as it rises back. Good in a range, poor in a trend.
+            Buys at each level as the price falls through it and sells one level up as it rises back. Good in a range,
+            poor in a trend.
           </Dim>
           <Row gap={8}>
             <View style={{ flex: 1, gap: 4 }}>
@@ -725,7 +760,11 @@ function Range({ m, a, free }: { m: string; a?: Asset | null; free?: number }) {
           <>
             <KV k="Pools now" v={usd(liq)} />
             <KV k="24 h volume" v={usd(vol)} />
-            <KV k="Fee rate while in range" v={apr != null ? Math.round(apr).toLocaleString('en-US') + '% a year' : '—'} vc={C.gn} />
+            <KV
+              k="Fee rate while in range"
+              v={apr != null ? Math.round(apr).toLocaleString('en-US') + '% a year' : '—'}
+              vc={C.gn}
+            />
           </>
         ) : st != null ? (
           <>

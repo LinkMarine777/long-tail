@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query'
 import { createContext, useContext } from 'react'
 import { View } from 'react-native'
 import { Logo } from '@/components/ui'
-import { Asset, assetsOf, candles, derivs, Derivs, findCoins, req, trending } from '@/utils/api'
+import { Asset, assetsOf, candles, derivs, Derivs, findCoinsRaw as findCoins, req, trending } from '@/utils/api'
 
 export const SOLM = 'So11111111111111111111111111111111111111112'
 export const JUPM = 'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN'

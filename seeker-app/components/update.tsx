@@ -24,17 +24,29 @@ export function UpdateBar() {
     setErr('')
     setPc(0)
     try {
-      const f = FS.cacheDirectory + 't7-' + u.version + '.apk'
+      // (0.4.7) a download that stopped half way (app sent to the background, a dropped connection) used to stay in the
+      // cache under the final name and was handed to the installer next time: "There was a problem parsing the package".
+      // Now it downloads to a .part file, checks the size it got against the size the server sent, and only then renames it.
+      const f = FS.cacheDirectory + 't7-' + u.version + '-ok.apk'
+      const part = f + '.part'
       const have = await FS.getInfoAsync(f)
       if (!have.exists || !(have as any).size) {
-        const d = FS.createDownloadResumable(u.url, f, {}, (p) => {
-          if (p.totalBytesExpectedToWrite > 0) setPc(Math.round((p.totalBytesWritten / p.totalBytesExpectedToWrite) * 100))
+        await FS.deleteAsync(part, { idempotent: true })
+        let want = 0
+        const d = FS.createDownloadResumable(u.url, part, {}, (p) => {
+          if (p.totalBytesExpectedToWrite > 0) {
+            want = p.totalBytesExpectedToWrite
+            setPc(Math.round((p.totalBytesWritten / p.totalBytesExpectedToWrite) * 100))
+          }
         })
         const r = await d.downloadAsync()
-        if (!r || r.status !== 200) {
-          await FS.deleteAsync(f, { idempotent: true })
+        const got = await FS.getInfoAsync(part)
+        const size = got.exists ? (got as any).size || 0 : 0
+        if (!r || r.status !== 200 || size < 1000000 || (want > 0 && size !== want)) {
+          await FS.deleteAsync(part, { idempotent: true })
           throw new Error('download ' + (r ? r.status : 'failed'))
         }
+        await FS.moveAsync({ from: part, to: f })
       }
       const c = await FS.getContentUriAsync(f)
       setPc(100)

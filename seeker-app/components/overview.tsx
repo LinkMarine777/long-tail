@@ -118,7 +118,11 @@ export function OverviewTab({ m, a, d }: { m: string; a?: Asset | null; d?: Deri
         <Panel>
           <Title t="NEWS" r="14 days" />
           {(news.data?.n || []).map(([t, title, src, link], i) => (
-            <Pressable key={i} onPress={() => Linking.openURL(link)} style={{ paddingVertical: 6, borderTopWidth: i ? 1 : 0, borderTopColor: C.ln, gap: 3 }}>
+            <Pressable
+              key={i}
+              onPress={() => Linking.openURL(link)}
+              style={{ paddingVertical: 6, borderTopWidth: i ? 1 : 0, borderTopColor: C.ln, gap: 3 }}
+            >
               <T size={13.5}>{title}</T>
               <Dim size={11.5}>
                 {src} · {ago(t)} ago
@@ -174,14 +178,31 @@ function Summary({ m, a, d }: { m: string; a?: Asset | null; d?: Derivs | null }
           <Ring v={a?.organicScore} label="Organic" />
         </Row>
         <Row gap={8}>
-          <Tile k="Safety" v={known.length ? okN + ' of ' + known.length : '—'} s="checks look fine" c={known.length ? (okN === known.length ? C.gn : C.am) : undefined} />
+          <Tile
+            k="Safety"
+            v={known.length ? okN + ' of ' + known.length : '—'}
+            s="checks look fine"
+            c={known.length ? (okN === known.length ? C.gn : C.am) : undefined}
+          />
           <Tile k="Net flow 24h" v={usd(net24)} c={upDn(net24)} s={net24 >= 0 ? 'more bought' : 'more sold'} />
-          <Tile k="Holders" v={a?.holderCount?.toLocaleString() || '—'} s={a?.stats24h?.holderChange != null ? pct(a.stats24h.holderChange) + ' 24h' : ''} />
+          <Tile
+            k="Holders"
+            v={a?.holderCount?.toLocaleString() || '—'}
+            s={a?.stats24h?.holderChange != null ? pct(a.stats24h.holderChange) + ' 24h' : ''}
+          />
         </Row>
         {known.length > 0 && (
           <Row gap={6} style={{ flexWrap: 'wrap' }}>
             {known.map(([k, ok]) => (
-              <View key={k} style={{ borderRadius: 6, paddingHorizontal: 7, paddingVertical: 3, backgroundColor: ok ? 'rgba(62,224,138,.12)' : 'rgba(255,194,61,.14)' }}>
+              <View
+                key={k}
+                style={{
+                  borderRadius: 6,
+                  paddingHorizontal: 7,
+                  paddingVertical: 3,
+                  backgroundColor: ok ? 'rgba(62,224,138,.12)' : 'rgba(255,194,61,.14)',
+                }}
+              >
                 <T w="s" size={11} c={ok ? C.gn : C.am}>
                   {k}
                 </T>
@@ -203,9 +224,18 @@ function Summary({ m, a, d }: { m: string; a?: Asset | null; d?: Derivs | null }
         <Row gap={8}>
           <Tile k={w + ' txns'} v={((s.numBuys || 0) + (s.numSells || 0)).toLocaleString()} />
           <Tile k={w + ' vol'} v={usd((s.buyVolume || 0) + (s.sellVolume || 0))} />
-          <Tile k="Net buy" v={usd((s.buyVolume || 0) - (s.sellVolume || 0))} c={upDn((s.buyVolume || 0) - (s.sellVolume || 0))} />
+          <Tile
+            k="Net buy"
+            v={usd((s.buyVolume || 0) - (s.sellVolume || 0))}
+            c={upDn((s.buyVolume || 0) - (s.sellVolume || 0))}
+          />
         </Row>
-        <Split b={s.buyVolume || 0} s={s.sellVolume || 0} lb={'Buys ' + usd(s.buyVolume)} ls={'Sells ' + usd(s.sellVolume)} />
+        <Split
+          b={s.buyVolume || 0}
+          s={s.sellVolume || 0}
+          lb={'Buys ' + usd(s.buyVolume)}
+          ls={'Sells ' + usd(s.sellVolume)}
+        />
         <KV k="Traders" v={s.numTraders?.toLocaleString() || '—'} />
         <KV k="Organic buyers" v={s.numOrganicBuyers?.toLocaleString() || '—'} />
         <KV k="Price" v={pct(s.priceChange, 2)} vc={upDn(s.priceChange)} />
@@ -213,7 +243,12 @@ function Summary({ m, a, d }: { m: string; a?: Asset | null; d?: Derivs | null }
         {(['5m', '1h', '6h', '24h'] as const).map((k) => {
           const x = S[k] || {},
             n = (x.buyVolume || 0) - (x.sellVolume || 0)
-          const mx = Math.max(1, ...(['5m', '1h', '6h', '24h'] as const).map((q) => Math.abs((S[q]?.buyVolume || 0) - (S[q]?.sellVolume || 0))))
+          const mx = Math.max(
+            1,
+            ...(['5m', '1h', '6h', '24h'] as const).map((q) =>
+              Math.abs((S[q]?.buyVolume || 0) - (S[q]?.sellVolume || 0)),
+            ),
+          )
           return (
             <Row key={k} gap={8}>
               <Dim size={11.5} style={{ width: 28 }}>
@@ -221,11 +256,29 @@ function Summary({ m, a, d }: { m: string; a?: Asset | null; d?: Derivs | null }
               </Dim>
               <View style={{ flex: 1, height: 8, flexDirection: 'row' }}>
                 <View style={{ flex: 1, alignItems: 'flex-end' }}>
-                  {n < 0 && <View style={{ width: ((Math.abs(n) / mx) * 100 + '%') as any, height: 8, backgroundColor: C.rd, borderRadius: 2 }} />}
+                  {n < 0 && (
+                    <View
+                      style={{
+                        width: ((Math.abs(n) / mx) * 100 + '%') as any,
+                        height: 8,
+                        backgroundColor: C.rd,
+                        borderRadius: 2,
+                      }}
+                    />
+                  )}
                 </View>
                 <View style={{ width: 1, backgroundColor: C.ln2 }} />
                 <View style={{ flex: 1 }}>
-                  {n > 0 && <View style={{ width: ((n / mx) * 100 + '%') as any, height: 8, backgroundColor: C.gn, borderRadius: 2 }} />}
+                  {n > 0 && (
+                    <View
+                      style={{
+                        width: ((n / mx) * 100 + '%') as any,
+                        height: 8,
+                        backgroundColor: C.gn,
+                        borderRadius: 2,
+                      }}
+                    />
+                  )}
                 </View>
               </View>
               <T w="s" size={12} c={upDn(n)} style={{ width: 66, textAlign: 'right' }}>
@@ -270,7 +323,10 @@ function Summary({ m, a, d }: { m: string; a?: Asset | null; d?: Derivs | null }
           ]
             .filter((x) => x[1] != null)
             .map(([k, v]) => (
-              <View key={k as string} style={{ backgroundColor: C.pn2, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 5 }}>
+              <View
+                key={k as string}
+                style={{ backgroundColor: C.pn2, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 5 }}
+              >
                 <Dim size={10.5}>{k as string}</Dim>
                 <T w="b" size={13}>
                   {(+(v as number)).toFixed(1)}%
@@ -285,9 +341,22 @@ function Summary({ m, a, d }: { m: string; a?: Asset | null; d?: Derivs | null }
         <Panel>
           <Title t="REWARDS" r={'paid in $' + (rw.quoteSymbol || '')} />
           <Row gap={8}>
-            <Tile k="Paid to holders" v={usd(rw.distributedUsd)} s={(rw.payoutCount || 0).toLocaleString() + ' payouts'} c={C.gn} />
-            <Tile k="Holders earning" v={(rw.holderCount || 0).toLocaleString()} s={'hold ' + usd(rw.minHoldingUsd) + '+'} />
-            <Tile k="Transfer tax" v={((rw.transferTaxBps || tk.data?.transferTaxBps || 0) / 100).toFixed(1) + '%'} s="to holders" />
+            <Tile
+              k="Paid to holders"
+              v={usd(rw.distributedUsd)}
+              s={(rw.payoutCount || 0).toLocaleString() + ' payouts'}
+              c={C.gn}
+            />
+            <Tile
+              k="Holders earning"
+              v={(rw.holderCount || 0).toLocaleString()}
+              s={'hold ' + usd(rw.minHoldingUsd) + '+'}
+            />
+            <Tile
+              k="Transfer tax"
+              v={((rw.transferTaxBps || tk.data?.transferTaxBps || 0) / 100).toFixed(1) + '%'}
+              s="to holders"
+            />
           </Row>
           {rw.minDistributionUsd > 0 && (
             <View style={{ gap: 4 }}>
@@ -323,7 +392,8 @@ function Summary({ m, a, d }: { m: string; a?: Asset | null; d?: Derivs | null }
             v={
               <Pressable onPress={() => Linking.openURL('https://solscan.io/account/' + a.dev)}>
                 <T size={13} c={C.ac2}>
-                  {short(a.dev)} ↗{au.devMints ? '  · ' + (au.devMints >= 1000 ? 'a launch tool' : au.devMints + ' coins made') : ''}
+                  {short(a.dev)} ↗
+                  {au.devMints ? '  · ' + (au.devMints >= 1000 ? 'a launch tool' : au.devMints + ' coins made') : ''}
                 </T>
               </Pressable>
             }
@@ -331,7 +401,14 @@ function Summary({ m, a, d }: { m: string; a?: Asset | null; d?: Derivs | null }
         )}
         <KV k="Launchpad" v={a?.launchpad || '—'} />
         <KV k="Created" v={a?.createdAt ? ago(Date.parse(a.createdAt) / 1000) + ' ago' : '—'} />
-        <KV k="Supply" v={a?.circSupply ? usd(a.circSupply).replace('$', '') + (a.totalSupply ? ' of ' + usd(a.totalSupply).replace('$', '') : '') : '—'} />
+        <KV
+          k="Supply"
+          v={
+            a?.circSupply
+              ? usd(a.circSupply).replace('$', '') + (a.totalSupply ? ' of ' + usd(a.totalSupply).replace('$', '') : '')
+              : '—'
+          }
+        />
         <KV k="Fully diluted" v={usd(a?.fdv)} />
         {d?.oi ? <KV k="Perp market" v={(d.perp || d.base || '') + ' · ' + (d.nex || 0) + ' exchanges'} /> : null}
         <Row gap={8} style={{ flexWrap: 'wrap', marginTop: 2 }}>
@@ -343,7 +420,17 @@ function Summary({ m, a, d }: { m: string; a?: Asset | null; d?: Derivs | null }
           ]
             .filter((x) => x[1] && /^https:\/\//.test(x[1] as string))
             .map(([k, u]) => (
-              <Pressable key={k as string} onPress={() => Linking.openURL(u as string)} style={{ borderWidth: 1, borderColor: C.ln2, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 5 }}>
+              <Pressable
+                key={k as string}
+                onPress={() => Linking.openURL(u as string)}
+                style={{
+                  borderWidth: 1,
+                  borderColor: C.ln2,
+                  borderRadius: 8,
+                  paddingHorizontal: 10,
+                  paddingVertical: 5,
+                }}
+              >
                 <T w="s" size={12.5} c={C.ac2}>
                   {k as string} ↗
                 </T>
@@ -360,34 +447,74 @@ function Lend({ L, sym }: { L: any; sym: string }) {
   const rows = ((L.rows || []) as any[]).slice().sort((x, y) => (y.s || 0) - (x.s || 0))
   return (
     <View style={{ gap: 12 }}>
-      <Panel>
-        <Title t={'LEND $' + sym} r={L.tot?.n ? L.tot.n + ' markets' : ''} />
-        <Row gap={8}>
-          <Tile k="Lend it" v={L.lend ? (L.lend.sa || 0).toFixed(2) + '%' : '—'} s={L.lend ? L.lend.pn : ''} c={C.gn} />
-          <Tile k="Borrow it" v={L.bor ? (L.bor.ba || 0).toFixed(2) + '%' : '—'} s={L.bor ? L.bor.pn : ''} />
-          <Tile k="Supplied" v={usd(L.tot?.s)} s={L.tot?.u != null ? L.tot.u + '% used' : ''} />
-        </Row>
-        {rows.slice(0, 8).map((r, i) => (
-          <Row key={i} style={{ justifyContent: 'space-between', paddingVertical: 3 }}>
-            <View style={{ flex: 1 }}>
-              <T size={13}>{r.pn}</T>
-              <Dim size={11} numberOfLines={1}>
-                {r.mk}
-              </Dim>
-            </View>
-            <T w="s" size={12.5} c={C.gn} style={{ width: 58, textAlign: 'right' }}>
-              {r.sa != null ? r.sa.toFixed(2) + '%' : '—'}
-            </T>
-            <T size={12.5} style={{ width: 58, textAlign: 'right' }}>
-              {r.ba != null ? r.ba.toFixed(2) + '%' : '—'}
-            </T>
-            <T size={12} c={C.dim} style={{ width: 62, textAlign: 'right' }}>
-              {usd(r.s)}
-            </T>
+      {rows.length > 0 && (
+        <Panel>
+          <Title t={'LEND $' + sym} r={rows.length + (rows.length === 1 ? ' market' : ' markets')} />
+          <Row gap={8}>
+            <Tile
+              k="Lend it"
+              v={L.lend ? (L.lend.sa || 0).toFixed(2) + '%' : '—'}
+              s={L.lend ? L.lend.pn : ''}
+              c={C.gn}
+            />
+            <Tile k="Borrow it" v={L.bor ? (L.bor.ba || 0).toFixed(2) + '%' : '—'} s={L.bor ? L.bor.pn : ''} />
+            <Tile k="Supplied" v={usd(L.tot?.s)} s={L.tot?.u != null ? L.tot.u + '% used' : ''} />
           </Row>
-        ))}
-        <Dim size={11}>Lend APY · borrow APY · supplied. Data: DefiLlama (Kamino, Jupiter Lend, Save...){L.p2p?.length ? ', Lendr' : ''}.</Dim>
-      </Panel>
+          {rows.slice(0, 8).map((r, i) => (
+            <Row key={i} style={{ justifyContent: 'space-between', paddingVertical: 3 }}>
+              <View style={{ flex: 1 }}>
+                <T size={13}>{r.pn}</T>
+                <Dim size={11} numberOfLines={1}>
+                  {r.mk}
+                </Dim>
+              </View>
+              <T w="s" size={12.5} c={C.gn} style={{ width: 58, textAlign: 'right' }}>
+                {r.sa != null ? r.sa.toFixed(2) + '%' : '—'}
+              </T>
+              <T size={12.5} style={{ width: 58, textAlign: 'right' }}>
+                {r.ba != null ? r.ba.toFixed(2) + '%' : '—'}
+              </T>
+              <T size={12} c={C.dim} style={{ width: 62, textAlign: 'right' }}>
+                {usd(r.s)}
+              </T>
+            </Row>
+          ))}
+          <Dim size={11}>
+            Lend APY · borrow APY · supplied. Data: DefiLlama (Kamino, Jupiter Lend, Save...)
+            {L.p2p?.length ? ', Lendr' : ''}.
+          </Dim>
+        </Panel>
+      )}
+      {((L.p2p || []) as any[]).map((q, i) => (
+        // (0.4.8) Lendr's peer-to-peer USDC offers against the coin (the site's lend.js p2pHtml): by term, a flat rate, no price liquidation
+        <Panel key={'p' + i}>
+          <Title t={'BORROW USDC AGAINST $' + sym} r={q.pn} />
+          <Row gap={8}>
+            <Tile k="USDC offered" v={usd(q.o)} s={(q.n || 0) + ' offers'} c={C.gn} />
+            <Tile k="Lent out" v={usd(q.b)} s={(q.f || 0) + ' loans'} />
+          </Row>
+          {((q.t || []) as any[]).map((t) => (
+            <Row key={t.d} style={{ justifyContent: 'space-between', paddingVertical: 3 }}>
+              <T size={13} style={{ width: 60 }}>
+                {t.d} days
+              </T>
+              <T w="s" size={12.5} style={{ flex: 1, textAlign: 'right' }}>
+                {t.usd ? usd(t.usd) : '—'}
+              </T>
+              <T size={12.5} c={C.dim} style={{ width: 92, textAlign: 'right' }}>
+                {t.ltv != null ? 'up to ' + Math.round(t.ltv * 100) + '%' : ''}
+              </T>
+              <T size={12.5} c={C.gn} style={{ width: 58, textAlign: 'right' }}>
+                {t.r != null ? t.r + '%' : ''}
+              </T>
+            </Row>
+          ))}
+          <Dim size={11}>
+            Term · USDC there · most lent as a share of the coin's price · flat rate. Peer to peer: no price
+            liquidation.
+          </Dim>
+        </Panel>
+      ))}
     </View>
   )
 }

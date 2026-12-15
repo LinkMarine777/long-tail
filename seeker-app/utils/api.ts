@@ -124,7 +124,13 @@ export type Paper = {
 }
 export const paperMe = () => req<Paper>('/sim/me', { auth: true })
 // the signed-in wallet's .skr name and Seeker badge, decided on Terminal 7's server (never in the app)
-export type SeekerInfo = { w: string; skr: string | null; primary: boolean; sgt: boolean | null; devices: number | null }
+export type SeekerInfo = {
+  w: string
+  skr: string | null
+  primary: boolean
+  sgt: boolean | null
+  devices: number | null
+}
 export const seekerMe = () => req<SeekerInfo>('/me/seeker', { auth: true })
 export const paperBuy = (m: string, sol: number) =>
   req<{ me: Paper }>('/sim/trade', { method: 'POST', auth: true, body: { m, sol, side: 'buy' } })
@@ -170,6 +176,7 @@ export type Asset = {
     bundlerStats?: { currentBundlerHoldersPercentage?: number }
     snipersPercentage?: number
     insidersPercentage?: number
+    isSus?: boolean
   }
 }
 export type St = {
@@ -216,8 +223,26 @@ export async function majors(): Promise<Asset[]> {
   ])
   return [...base.filter(Boolean), ...st] as Asset[]
 }
-export const findCoins = (q: string) =>
+// (0.4.8) the site's search rule (terminal/search.js): scams out (Jupiter's isSus; a freeze authority still on, unless verified or a stock
+// token), unverified coins off StonkFun under $25K market cap or $10K in pools out; verified first, then market cap. An exact address stays.
+// the raw search (the intro's scenes read it as they always have)
+export const findCoinsRaw = (q: string) =>
   jj<Asset[]>(JD + '/v1/assets/search?query=' + encodeURIComponent(q)).then((r) => (r || []).slice(0, 20))
+export const findCoins = (q: string) =>
+  jj<Asset[]>(JD + '/v1/assets/search?query=' + encodeURIComponent(q)).then((r) =>
+    (r || [])
+      .filter((a) => {
+        if (a.id === q.trim()) return true
+        if (a.audit?.isSus) return false
+        const stk = (a.tags || []).some((t) => /stock/.test(t))
+        if (a.audit && a.audit.freezeAuthorityDisabled === false && !a.isVerified && !stk) return false
+        if (!a.isVerified && a.launchpad !== 'stonkfun' && ((a.mcap || 0) < 25000 || (a.liquidity || 0) < 10000))
+          return false
+        return true
+      })
+      .sort((x, y) => +!!y.isVerified - +!!x.isVerified || (y.mcap || 0) - (x.mcap || 0))
+      .slice(0, 20),
+  )
 export const asset = (m: string) =>
   jj<Asset[]>(JD + '/v1/assets/search?query=' + m).then((r) => (r || []).find((x) => x.id === m) || r[0] || null)
 export type Candle = [number, number, number, number, number, number]
@@ -315,6 +340,9 @@ export const simTrade = (b: {
 }) => req<{ me: Paper }>('/sim/trade', { method: 'POST', auth: true, body: b })
 export const simOrder = (b: { m: string; sol: number; side: 'buy' | 'long' | 'short'; at: number; lev?: number }) =>
   req<{ me: Paper }>('/sim/order', { method: 'POST', auth: true, body: b })
+// (12-15) a coin's paper leverage cap: perp coins keep 50x / 20x / 10x, a coin with no perp market up to 3x when it qualifies (the bot's levRule)
+export const simLev = (m: string) =>
+  req<{ max: number; perp: boolean; ok: boolean; why: string | null; rule?: { max: number } }>('/sim/lev?m=' + m)
 export const simClose = (id: number, frac = 1) =>
   req<{ me: Paper }>('/sim/close', { method: 'POST', auth: true, body: { id, frac } })
 export const simAdd = (id: number, sol: number, mode: 'size' | 'margin') =>
@@ -388,7 +416,8 @@ export const execution = (w: string) => req<any>('/execution/' + w)
 export const clobr = (m: string) => req<any>('/clobr?mint=' + m + '&d=1')
 export const holderLabels = (m: string) => req<any>('/coin/' + m + '/holders')
 export const BOT_WS = 'wss://war-room-bot.linkmarine777.workers.dev'
-export const depth = (m: string) => req<{ price: number; score: string; levels: [number, number, number][] }>('/depth?mint=' + m + '&d=1')
+export const depth = (m: string) =>
+  req<{ price: number; score: string; levels: [number, number, number][] }>('/depth?mint=' + m + '&d=1')
 export const realScore = (m: string) => req<any>('/coin/' + m + '/real')
 export const tokenInfo = (m: string) => req<any>('/token/' + m)
 export const coinNews = (m: string) => req<{ n: [number, string, string, string][] }>('/coin/' + m + '/news')
@@ -398,7 +427,10 @@ export const simLp = (b: { m: string; sol: number; range: number }) =>
 export const simGrid = (b: { m: string; lo: number; hi: number; n: number; sol: number }) =>
   req<{ me: Paper }>('/sim/grid', { method: 'POST', auth: true, body: b })
 export const assetsOf = (ms: string[]) =>
-  ms.length ? jj<Asset[]>(JD + '/v1/assets/search?query=' + ms.slice(0, 50).join(',')).then((r) => r || []) : Promise.resolve([] as Asset[])
+  ms.length
+    ? jj<Asset[]>(JD + '/v1/assets/search?query=' + ms.slice(0, 50).join(',')).then((r) => r || [])
+    : Promise.resolve([] as Asset[])
 export const liqmap = (m: string) => req<any>('/coin/' + m + '/liqmap')
 export const jupPerps = () => req<any>('/data/terminal/jupperps.json')
-export const chartMarks = (m: string) => req<any>('/chart/marks?m=' + m + '&since=' + Math.floor(Date.now() / 1000 - 7 * 86400))
+export const chartMarks = (m: string) =>
+  req<any>('/chart/marks?m=' + m + '&since=' + Math.floor(Date.now() / 1000 - 7 * 86400))
