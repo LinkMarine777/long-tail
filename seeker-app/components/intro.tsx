@@ -27,7 +27,7 @@ import { Asset } from '@/utils/api'
 import { pct, px, usd } from '@/utils/fmt'
 import { strideOf } from '@/components/motion'
 
-export const INTRO_KEY = 't7intro2'
+export const INTRO_KEY = 't7intro3'
 // the hackathon app is the gecko's: the gecko guides on every skin, little geckos run the brain's links
 const MASCOT = true
 let opener: null | (() => void) = null
@@ -220,37 +220,8 @@ const GK = '#4bcc00',
 
 // a small screen of the app
 function Screen({ w, h = 300, children }: { w: number; h?: number; children: ReactNode }) {
-  return (
-    <View
-      style={{
-        width: w,
-        height: h,
-        borderRadius: 24,
-        backgroundColor: C.bg,
-        borderWidth: 1.5,
-        borderColor: C.ln2,
-        overflow: 'hidden',
-        padding: 12,
-      }}
-    >
-      {children}
-      <View
-        style={{
-          position: 'absolute',
-          right: 10,
-          bottom: 10,
-          paddingHorizontal: 6,
-          paddingVertical: 2,
-          borderRadius: 5,
-          backgroundColor: 'rgba(40,32,6,.85)',
-        }}
-      >
-        <T w="b" size={8.5} c="#ffd23f" style={{ letterSpacing: 0.8 }}>
-          EXAMPLE
-        </T>
-      </View>
-    </View>
-  )
+  // the stage card is the phone's screen in the approved preview: the scene sits in it with no frame of its own
+  return <View style={{ width: w, height: h, overflow: 'visible', padding: 2 }}>{children}</View>
 }
 const box = (s: object = {}) => ({ backgroundColor: C.pn, borderColor: C.ln2, borderWidth: 1, borderRadius: 12, ...s })
 
@@ -863,91 +834,51 @@ function SLive({ on, w }: SP) {
   )
 }
 
-function SLook({ on, w }: SP) {
+function SLook({ on, w, below }: SP & { below?: ReactNode }) {
+  // the approved preview: the two skins side by side, the one in use lit, then Connect wallet
   const v = useLoop(on, 5000)
-  const g = seg(v, 0.4, 0.5)
-  const sw = (a: string, b: string) => g.interpolate({ inputRange: [0, 1], outputRange: [a, b] })
-  return (
-    <Screen w={w}>
+  const t7 = (C as any).skin === 't7'
+  const cw = (w - 12) / 2 - 8
+  const card = (name: string, col: string, lit: boolean) => (
+    <View
+      key={name}
+      style={{
+        width: cw,
+        height: 100,
+        borderRadius: 12,
+        backgroundColor: C.pn2,
+        borderWidth: 1,
+        borderColor: lit ? C.ac : C.ln2,
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 10,
+      }}
+    >
+      <View style={{ width: 42, height: 42, borderRadius: 10, backgroundColor: col }} />
       <T w="b" size={14}>
-        Menu
+        {name}
       </T>
-      <Dim size={10} style={{ marginTop: 10 }}>
-        LOOK
-      </Dim>
-      <View style={[box({ marginTop: 4, padding: 10, gap: 8 })]}>
-        <Row gap={8}>
-          <T size={12} style={{ flex: 1 }}>
-            Skin
-          </T>
-          <Animated.View style={{ position: 'relative', width: 90, height: 18 }}>
-            <Animated.Text
-              style={{
-                position: 'absolute',
-                right: 0,
-                color: C.ink,
-                fontSize: 12,
-                fontWeight: '700',
-                opacity: g.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
-              }}
-            >
-              Terminal 7
-            </Animated.Text>
-            <Animated.Text
-              style={{ position: 'absolute', right: 0, color: C.ink, fontSize: 12, fontWeight: '700', opacity: g }}
-            >
-              Gecko
-            </Animated.Text>
-          </Animated.View>
-        </Row>
-        <Row gap={8}>
-          <T size={12} style={{ flex: 1 }}>
-            Theme
-          </T>
-          <T w="b" size={12}>
-            Dark · Light
-          </T>
-        </Row>
-      </View>
-      <Animated.View
-        style={{
-          marginTop: 14,
-          height: 120,
-          borderRadius: 16,
-          padding: 12,
-          backgroundColor: sw('#070a14', '#060d09'),
-          borderWidth: 1,
-          borderColor: sw('#24345e', '#22382b'),
-        }}
-      >
-        <Row gap={6}>
-          <Animated.View
-            style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: sw('#3a64ee', '#8dc63f') }}
-          />
-          <Animated.View style={{ flex: 1, height: 10, borderRadius: 5, backgroundColor: sw('#24345e', '#22382b') }} />
-        </Row>
-        <Animated.View
-          style={{ marginTop: 14, height: 34, borderRadius: 10, backgroundColor: sw('#3a64ee', '#8dc63f') }}
+    </View>
+  )
+  return (
+    <View style={{ width: w, alignItems: 'center', gap: 16 }}>
+      <Row gap={10} style={{ justifyContent: 'center' }}>
+        {card('Gecko', '#8dc63f', !t7)}
+        {card('T7', '#4a7aff', t7)}
+      </Row>
+      {below ? <View style={{ alignSelf: 'stretch' }}>{below}</View> : null}
+      <View style={{ position: 'absolute', left: 0, top: 0, width: w, height: 220 }} pointerEvents="none">
+        <Finger
+          v={v}
+          keys={[
+            [0, w * 0.5, 200],
+            [0.3, w * 0.25 + 6, 112, !t7],
+            [0.6, w * 0.75 - 6, 112, t7],
+            [1, w * 0.5, 200],
+          ]}
         />
-        <Row gap={6} style={{ marginTop: 10 }}>
-          {[0, 1, 2].map((n) => (
-            <Animated.View
-              key={n}
-              style={{ flex: 1, height: 8, borderRadius: 4, backgroundColor: sw('#24345e', '#22382b') }}
-            />
-          ))}
-        </Row>
-      </Animated.View>
-      <Finger
-        v={v}
-        keys={[
-          [0, w * 0.5, 250],
-          [0.3, w - 50, 56, true, 'Pick a look'],
-          [0.6, w * 0.6, 240],
-          [1, w * 0.5, 250],
-        ]}
-      />
-    </Screen>
+      </View>
+    </View>
   )
 }
 
@@ -956,22 +887,44 @@ function Step({
   body,
   children,
   below,
+  small,
 }: {
   title: string
   body: string
   children?: ReactNode
   below?: ReactNode
+  small?: boolean
 }) {
   return (
-    <View style={{ flex: 1, paddingHorizontal: 22, justifyContent: 'center', alignItems: 'center', gap: 14 }}>
-      {children}
-      <T w="b" size={24} style={{ textAlign: 'center', marginTop: 4 }}>
-        {title}
-      </T>
-      <Dim size={14.5} style={{ textAlign: 'center', lineHeight: 21, maxWidth: 360 }}>
-        {body}
-      </Dim>
-      {below}
+    <View style={{ flex: 1 }}>
+      <View
+        style={{
+          flex: 1,
+          marginTop: 12,
+          marginHorizontal: 12,
+          borderRadius: 20,
+          backgroundColor: C.pn,
+          borderWidth: 1,
+          borderColor: C.ln2,
+          overflow: 'hidden',
+          justifyContent: 'center',
+          alignItems: 'center',
+          paddingHorizontal: 14,
+        }}
+      >
+        <View style={{ alignItems: 'center', gap: 12, transform: small ? [{ scale: 0.86 }] : undefined }}>
+          {children}
+          {below}
+        </View>
+      </View>
+      <View style={{ height: 118, paddingTop: 14, paddingHorizontal: 22, alignItems: 'center' }}>
+        <T w="b" size={22} style={{ textAlign: 'center', lineHeight: 26, marginBottom: 7 }}>
+          {title}
+        </T>
+        <Dim size={14} style={{ textAlign: 'center', lineHeight: 20, maxWidth: 300 }}>
+          {body}
+        </Dim>
+      </View>
     </View>
   )
 }
@@ -987,6 +940,8 @@ function Hook({ on }: { on: boolean }) {
     return () => a.stop()
   }, [on, v])
   const kinds = ['Memes', 'Stocks', 'Majors', 'DeFi']
+  const td = useTD()
+  const coins = [td.c.SOL, td.c.JUP, td.c.STONK, td.c.ZCAT, td.c.SI, td.nv[0]]
   return (
     <View style={{ alignItems: 'center', gap: 22 }}>
       {MASCOT ? <Gecko w={150} /> : <T7Mark h={84} dark={C.dark} />}
@@ -1010,6 +965,13 @@ function Hook({ on }: { on: boolean }) {
             <T w="s" size={13}>
               {k}
             </T>
+          </Animated.View>
+        ))}
+      </Row>
+      <Row gap={10}>
+        {coins.map((a, n) => (
+          <Animated.View key={n} style={rise(seg(v, 0.35 + n * 0.08, 0.5 + n * 0.08), 8)}>
+            <Pic a={a} d={24} c={['#9945ff', '#c7f284', '#2d6a4f', '#c9a27e', '#6a5acd', '#76b900'][n]} />
           </Animated.View>
         ))}
       </Row>
@@ -1051,91 +1013,90 @@ export function Intro({ open, done }: { open: boolean; done: () => void }) {
     }
   }
   const gecko = MASCOT
-  // seven steps, one idea each (the approved preview)
+  // seven steps, one idea each (the approved preview): the scene in the stage card, the title + words under it, Back / dots / Next
   const steps: ((on: boolean) => ReactNode)[] = [
     (on) => (
-      <Step title="See what's real before you trade." body="Memes, stocks, majors and DeFi: every coin on Solana, read in plain words.">
+      <Step small={small} title="See what's real before you trade." body="Memes, stocks, majors and DeFi: every coin on Solana, read in plain words.">
         <Hook on={on} />
       </Step>
     ),
     (on) => (
-      <Step title="Find any coin" body="Type a name, ticker or address. A stock shows every version of it in one row.">
+      <Step small={small} title="Find any coin" body="Type a name, ticker or address. A stock shows every version of it in one row.">
         <SFind on={on} w={sw} />
       </Step>
     ),
     (on) => (
-      <Step title="Every coin, at a glance" body="The price, its moves and the numbers that matter for the kind of coin, with the chart right under them.">
+      <Step small={small} title="Every coin, at a glance" body="The price, its moves and the numbers that matter for the kind of coin, with the chart right under them.">
         <SRead on={on} w={sw} />
       </Step>
     ),
     (on) => (
-      <Step title="Ask the brain" body="It reads the volume, holders, chart and launch and tells you what's going on, in plain words.">
+      <Step small={small} title="Ask the brain" body="It reads the volume, holders, chart and launch and tells you what's going on, in plain words.">
         <SBrain on={on} w={sw} />
       </Step>
     ),
     (on) => (
-      <Step title="Watch the brain think" body="Every signal as it fires, family by family, out to the coins.">
+      <Step small={small} title="Watch the brain think" body="Every signal as it fires, family by family, out to the coins.">
         <SLive on={on} w={sw} />
       </Step>
     ),
     (on) => (
-      <Step title="Practise with 100 paper SOL" body="Spot, leverage, ranges and bots on real Jupiter quotes. Nothing is ever sent: every fill is graded against CoinGecko.">
+      <Step small={small} title="Practise with 100 paper SOL" body="Spot, leverage, ranges and bots on real Jupiter quotes. Nothing is ever sent: every fill is graded against CoinGecko.">
         <STrade on={on} w={sw} />
       </Step>
     ),
     (on) => (
       <Step
+        small={small}
         title="Make it yours"
         body={
           session
-            ? 'Pick a skin and light or dark in the menu. Your watchlist, paper wallet and alerts follow you here and on terminal7.xyz.'
-            : 'Pick a skin and light or dark in the menu. Connect your wallet: one signature, no transaction, and your watchlist, paper wallet and alerts follow you.'
-        }
-        below={
-          <View style={{ gap: 10, marginTop: 6, alignSelf: 'stretch' }}>
-            {session ? (
-              <Btn title="Let's go" onPress={finish} />
-            ) : (
-              <>
-                <Btn title={gecko ? 'Connect wallet, claim the gecko' : 'Connect wallet'} busy={busy} onPress={() => void claim()} />
-                <Btn title="Maybe later" kind="ghost" onPress={finish} />
-              </>
-            )}
-            <Err e={err} />
-          </View>
+            ? 'Pick a look in the menu. Your watchlist, paper wallet and alerts follow you here and on terminal7.xyz.'
+            : "Pick a look, connect your wallet, and you're in."
         }
       >
-        <SLook on={on} w={sw} />
+        <SLook
+          on={on}
+          w={sw}
+          below={
+            session ? null : (
+              <View style={{ gap: 8 }}>
+                <Btn title={gecko ? 'Connect wallet, claim the gecko' : 'Connect wallet'} busy={busy} onPress={() => void claim()} />
+                <Err e={err} />
+              </View>
+            )
+          }
+        />
       </Step>
     ),
   ]
   const last = i === steps.length - 1
+  const navBtn = (title: string, onPress: () => void, go: boolean, hide = false) => (
+    <Pressable
+      onPress={hide ? undefined : onPress}
+      disabled={hide}
+      hitSlop={6}
+      accessibilityLabel={title}
+      style={({ pressed }) => ({
+        minHeight: 44,
+        paddingHorizontal: 18,
+        borderRadius: 12,
+        justifyContent: 'center',
+        borderWidth: 1,
+        borderColor: go ? C.ac : C.ln2,
+        backgroundColor: go ? C.ac : 'transparent',
+        opacity: hide ? 0 : pressed ? 0.85 : 1,
+      })}
+    >
+      <T w="b" size={14} c={go ? C.onAc : C.ink}>
+        {title}
+      </T>
+    </Pressable>
+  )
   return (
     <Modal visible={open} animationType="fade" onRequestClose={finish} statusBarTranslucent>
       <TD.Provider value={tourData}>
-      <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: ins.top + 8, paddingBottom: ins.bottom + 14 }}>
-        <Row gap={10} style={{ paddingHorizontal: 18, height: 40 }}>
-          <Row gap={4} style={{ flex: 1 }}>
-            {steps.map((_, n) => (
-              <Pressable
-                key={n}
-                onPress={() => go(n)}
-                hitSlop={8}
-                style={{ flex: 1 }}
-                accessibilityLabel={'Step ' + (n + 1)}
-              >
-                <View style={{ height: 4, borderRadius: 2, backgroundColor: n <= i ? C.ac : C.ln2 }} />
-              </Pressable>
-            ))}
-          </Row>
-          {!last && (
-            <Pressable onPress={finish} hitSlop={12} accessibilityLabel="Skip the tour">
-              <T w="s" size={15} c={C.dim}>
-                Skip
-              </T>
-            </Pressable>
-          )}
-        </Row>
+      <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: ins.top, paddingBottom: ins.bottom }}>
         <ScrollView
           ref={sv}
           horizontal
@@ -1146,23 +1107,22 @@ export function Intro({ open, done }: { open: boolean; done: () => void }) {
           contentContainerStyle={{ flexGrow: 1 }}
         >
           {steps.map((s, n) => (
-            <View key={n} style={{ width: W, flex: 1, transform: small ? [{ scale: 0.88 }] : undefined }}>
+            <View key={n} style={{ width: W, flex: 1 }}>
               {Math.abs(n - i) <= 1 ? s(n === i && open) : null}
             </View>
           ))}
         </ScrollView>
-        {!last && (
-          <Row gap={10} style={{ paddingHorizontal: 22 }}>
-            {i > 0 && (
-              <View style={{ flex: 1 }}>
-                <Btn title="Back" kind="ghost" onPress={() => go(i - 1)} />
-              </View>
-            )}
-            <View style={{ flex: 2 }}>
-              <Btn title={i === 0 ? 'Show me' : 'Next'} onPress={() => go(i + 1)} />
-            </View>
+        <Row style={{ height: 64, paddingHorizontal: 18, paddingBottom: 8, justifyContent: 'space-between' }}>
+          {navBtn('Back', () => go(i - 1), false, i === 0)}
+          <Row gap={5}>
+            {steps.map((_, n) => (
+              <Pressable key={n} onPress={() => go(n)} hitSlop={6} accessibilityLabel={'Step ' + (n + 1)}>
+                <View style={{ width: n === i ? 13 : 6, height: 6, borderRadius: 3, backgroundColor: n === i ? C.ac : C.ln2 }} />
+              </Pressable>
+            ))}
           </Row>
-        )}
+          {navBtn(last ? "Let's go" : 'Next', last ? finish : () => go(i + 1), true)}
+        </Row>
       </View>
       </TD.Provider>
     </Modal>

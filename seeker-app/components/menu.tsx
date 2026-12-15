@@ -2,7 +2,7 @@
 // weekly competition), your paper wallet, and the app's version.
 import Constants from 'expo-constants'
 import { router } from 'expo-router'
-import { ReactNode, useState } from 'react'
+import { ReactNode, useEffect, useState } from 'react'
 import { Linking, Pressable, ScrollView, View } from 'react-native'
 import { C, SKINS } from '@/constants/theme'
 import { MODE_NAME, setLook, SKIN_ORDER, useLook } from '@/features/look'
@@ -11,6 +11,28 @@ import { openIntro } from '@/components/intro'
 import { Dim, Row, Sheet, T } from '@/components/ui'
 import { useSession } from '@/features/session'
 import { short } from '@/utils/fmt'
+
+// the full Terminal 7 app (xyz.terminal7.app, installs beside this one): the menu's upgrade button opens the APK its own release
+// channel names (api.terminal7.xyz/app/latest.json `url`), read when the menu opens; until it answers, the releases page.
+const T7_LATEST = 'https://api.terminal7.xyz/app/latest.json'
+const T7_RELEASES = 'https://github.com/LinkMarine777/t7-app-releases'
+function useT7Upgrade(open: boolean) {
+  const [url, setUrl] = useState('')
+  useEffect(() => {
+    if (!open || url) return
+    let live = true
+    fetch(T7_LATEST + '?t=' + Math.floor(Date.now() / 60000), { headers: { 'cache-control': 'no-cache' } })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (live && j && typeof j.url === 'string' && /^https:\/\//.test(j.url)) setUrl(j.url)
+      })
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [open, url])
+  return url || T7_RELEASES
+}
 
 export function MenuSheet({
   open,
@@ -26,6 +48,7 @@ export function MenuSheet({
   const { session, signIn, signOut } = useSession()
   const look = useLook()
   const [dd, setDd] = useState<'' | 'skin' | 'mode'>('')
+  const t7up = useT7Upgrade(open)
   const go = (fn: () => void) => () => {
     close()
     setTimeout(fn, 250)
@@ -85,7 +108,7 @@ export function MenuSheet({
         <T w="s" size={15}>
           {name}
         </T>
-        <Dim size={12} numberOfLines={1}>
+        <Dim size={12} numberOfLines={2}>
           {sub}
         </Dim>
       </View>
@@ -104,6 +127,12 @@ export function MenuSheet({
   return (
     <Sheet open={open} close={close} title={<T7Mark h={22} dark={C.dark} />} sub="Degen Emulator">
       <ScrollView contentContainerStyle={{ padding: 8, paddingBottom: 20 }}>
+        {item(
+          <T7Mark h={14} dark={C.dark} gecko={false} />,
+          'Upgrade to the full Terminal 7',
+          'Every coin, the brain, real swaps. Installs beside this app.',
+          () => void Linking.openURL(t7up),
+        )}
         {head('TRADE')}
         {item(
           <Ic n="line" size={21} c={C.ac2} />,
