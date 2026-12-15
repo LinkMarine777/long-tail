@@ -10,4 +10,4 @@ Sound: an original light electronic music bed made in code (no licensed or downl
 | Swap X-Ray (Execution Quality Report) | Trading & Financial Markets | [t7-execution-demo.mp4](t7-execution-demo.mp4) | 1:02 |
 | Will It Survive? | Consumer Apps | [t7-survive-demo.mp4](t7-survive-demo.mp4) | 0:43 |
 | Launch Scout + Long Tail Bot | AI Agents | [t7-scout-demo.mp4](t7-scout-demo.mp4) | 0:55 |
-| Terminal 7 for Seeker | Seeker Mobile | [t7-seeker-demo.mp4](t7-seeker-demo.mp4) | 1:04 |
+| Terminal 7 for Seeker | Seeker Mobile | [t7-seeker-demo.mp4](t7-seeker-demo.mp4) | 1:06 |
