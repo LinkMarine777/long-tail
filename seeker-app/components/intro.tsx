@@ -1284,11 +1284,11 @@ export function Intro({ open, done }: { open: boolean; done: () => void }) {
   )
 }
 
-// Seeker: the full Terminal 7 app's download (its own release channel), installs beside this one
+// Seeker: the full Terminal 7 app as 2.0 (its own release channel), installs over this one
 function Upgrade() {
   const q = useQuery({
     queryKey: ['t7-latest'],
-    queryFn: () => fetch('https://api.terminal7.xyz/app/latest.json').then((r) => r.json()),
+    queryFn: () => fetch('https://raw.githubusercontent.com/LinkMarine777/t7-app-releases/main/latest-2.json').then((r) => r.json()),
     staleTime: 600000,
   })
   const url = typeof q.data?.url === 'string' && /^https:\/\//.test(q.data.url) ? q.data.url : 'https://github.com/LinkMarine777/t7-app-releases'
@@ -1302,7 +1302,7 @@ function Upgrade() {
           Upgrade to the full Terminal 7
         </T>
         <T size={11.5} c={pal().dim}>
-          When you&apos;re ready. Installs beside this app.
+          When you&apos;re ready. Updates this app to 2.0.
         </T>
       </View>
     </Pressable>

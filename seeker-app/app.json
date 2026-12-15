@@ -2,7 +2,7 @@
   "expo": {
     "name": "Terminal 7",
     "slug": "terminal7-seeker",
-    "version": "1.4.2",
+    "version": "1.4.3",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "terminal7",
@@ -19,7 +19,7 @@
       ],
       "predictiveBackGestureEnabled": false,
       "package": "xyz.terminal7.seeker",
-      "versionCode": 16,
+      "versionCode": 17,
       "permissions": [
         "android.permission.REQUEST_INSTALL_PACKAGES"
       ]

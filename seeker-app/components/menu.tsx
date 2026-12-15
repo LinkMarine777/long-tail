@@ -12,9 +12,9 @@ import { Dim, Row, Sheet, T } from '@/components/ui'
 import { useSession } from '@/features/session'
 import { short } from '@/utils/fmt'
 
-// the full Terminal 7 app (xyz.terminal7.app, installs beside this one): the menu's upgrade button opens the APK its own release
-// channel names (api.terminal7.xyz/app/latest.json `url`), read when the menu opens; until it answers, the releases page.
-const T7_LATEST = 'https://api.terminal7.xyz/app/latest.json'
+// the full Terminal 7 app as 2.0 (built under this app's package and key, so it installs over this one): the menu's upgrade
+// button opens the APK its release channel names (t7-app-releases latest-2.json `url`), read when the menu opens; until it answers, the releases page.
+const T7_LATEST = 'https://raw.githubusercontent.com/LinkMarine777/t7-app-releases/main/latest-2.json'
 const T7_RELEASES = 'https://github.com/LinkMarine777/t7-app-releases'
 function useT7Upgrade(open: boolean) {
   const [url, setUrl] = useState('')
@@ -130,7 +130,7 @@ export function MenuSheet({
         {item(
           <T7Mark h={14} dark={C.dark} gecko={false} />,
           'Upgrade to the full Terminal 7',
-          'Every coin, the brain, real swaps. Installs beside this app.',
+          'Every coin, the brain, real swaps. Updates this app to 2.0.',
           () => void Linking.openURL(t7up),
         )}
         {head('TRADE')}
